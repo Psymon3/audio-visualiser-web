@@ -25,7 +25,17 @@ p{margin:0}
 .drop{position:absolute;inset:0;display:none;place-items:center;background:#ff5a36cc;color:#1d0a04;font-weight:700;font-size:22px;text-align:center;padding:20px}
 .dragging .drop{display:grid}
 .transport{display:flex;align-items:center;gap:12px;margin-top:14px;font-variant-numeric:tabular-nums;font-size:14px;color:var(--mute)}
-.transport input{flex:1}
+.transport .seekwrap{flex:1;position:relative}
+.seg{position:absolute;bottom:-3px;height:4px;border-radius:2px;background:var(--acc);opacity:.75;pointer-events:none}
+.cut{display:grid;gap:8px;margin-top:12px}
+.cutrow{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:8px;align-items:center}
+.cutrow label{font-size:13px;color:var(--mute)}
+.cutrow input{font-variant-numeric:tabular-nums}
+.cutrow input[aria-invalid=true]{border-color:#e5484d}
+.cutrow .btn{padding:0 12px;font-size:13px}
+.cutlen{display:flex;align-items:center;gap:6px}
+.cutlen span{font-size:13px;color:var(--mute);width:44px;flex:none}
+.cutlen .btn{flex:1;padding:0 6px;font-size:13px}
 .track{margin-top:8px;font-size:14px;color:var(--mute)}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px 18px}
 .panel>section{padding:16px 0;border-bottom:1px solid var(--line)}

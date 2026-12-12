@@ -28,23 +28,27 @@ window.AV = window.AV || {};
     return null;
   }
 
-  // PCM des canaux, coupé à la durée voulue et rééchantillonné si besoin.
-  async function pcm(buf, sr, ch, end) {
+  // PCM des canaux entre start et end (secondes), rééchantillonné si besoin.
+  async function pcm(buf, sr, ch, start, end) {
     if (sr === buf.sampleRate) {
-      const n = Math.min(buf.length, Math.ceil(end * sr));
-      return Array.from({ length: ch }, (_, c) => buf.getChannelData(Math.min(c, buf.numberOfChannels - 1)).subarray(0, n));
+      const a = Math.min(buf.length, Math.round(start * sr)), b = Math.min(buf.length, Math.round(end * sr));
+      return Array.from({ length: ch }, (_, c) => buf.getChannelData(Math.min(c, buf.numberOfChannels - 1)).subarray(a, b));
     }
-    const oc = new OfflineAudioContext(ch, Math.ceil(end * sr), sr);
-    const s = oc.createBufferSource(); s.buffer = buf; s.connect(oc.destination); s.start();
+    const oc = new OfflineAudioContext(ch, Math.max(1, Math.round((end - start) * sr)), sr);
+    const s = oc.createBufferSource(); s.buffer = buf; s.connect(oc.destination); s.start(0, start);
     const r = await oc.startRendering();
     return Array.from({ length: ch }, (_, c) => r.getChannelData(c));
   }
 
   const tick = () => new Promise(r => setTimeout(r, 0));
 
-  // opts : { au, W, H, fps, q, end, onProgress(i, total, info), isCancelled() }
+  const PREROLL = 2;   // secondes analysées (et dessinées) avant le début d'un extrait, non encodées
+
+  // opts : { au, W, H, fps, q, start, end, onProgress(i, total, info), isCancelled() }
+  // start / end : bornes de l'extrait en secondes dans le morceau (start = 0 par défaut).
   AV.exportMp4 = async (opts) => {
     const { au, W, H, fps, q, end, onProgress, isCancelled } = opts;
+    const start = Math.max(0, Math.min(opts.start || 0, end)), len = end - start;
     const bitrate = AV.bitrateFor(W, H, fps, q);
     const vcfg = await pickVideo(W, H, fps, bitrate);
     if (!vcfg) throw new Error(`Ce navigateur ne sait pas encoder du H.264 en ${W}×${H}. Essayez une résolution plus basse.`);
@@ -65,11 +69,11 @@ window.AV = window.AV || {};
     if (acfg) {
       const aenc = new AudioEncoder({ output: (c, m) => muxer.addAudioChunk(c, m), error: e => { failure = e; } });
       aenc.configure(acfg.cfg);
-      const sr = acfg.cfg.sampleRate, data = await pcm(au.buf, sr, ch, end), len = data[0].length, F = 4096;
-      for (let i = 0; i < len; i += F) {
+      const sr = acfg.cfg.sampleRate, data = await pcm(au.buf, sr, ch, start, end), n0 = data[0].length, F = 4096;
+      for (let i = 0; i < n0; i += F) {
         if (failure) throw failure;
         if (isCancelled()) { aenc.close(); throw new Error('cancel'); }
-        const n = Math.min(F, len - i), planes = new Float32Array(n * ch);
+        const n = Math.min(F, n0 - i), planes = new Float32Array(n * ch);
         for (let c = 0; c < ch; c++) planes.set(data[c].subarray(i, i + n), c * n);
         const ad = new AudioData({ format: 'f32-planar', sampleRate: sr, numberOfFrames: n, numberOfChannels: ch, timestamp: Math.round(i * 1e6 / sr), data: planes });
         aenc.encode(ad); ad.close();
@@ -84,13 +88,23 @@ window.AV = window.AV || {};
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const ctx = cv.getContext('2d', { alpha: false });
     const surf = AV.makeSurface(), A = new AV.Analyzer();
-    const total = Math.max(1, Math.round(end * fps)), gop = fps * 2, t0 = performance.now();
+    const total = Math.max(1, Math.round(len * fps)), gop = fps * 2;
+    // Pré-roulage : on fait tourner l'analyse et le rendu sur les secondes qui précèdent l'extrait,
+    // pour que le lissage, l'historique (Lignes), la rétroaction (Psyché) et la rotation
+    // soient dans le même état qu'en lisant le morceau depuis le début.
+    for (let j = Math.round(Math.min(PREROLL, start) * fps); j > 0; j--) {
+      if (isCancelled()) { venc.close(); throw new Error('cancel'); }
+      const t = start - j / fps;
+      A.step(au, t, 1 / fps, true);
+      AV.render(ctx, W, H, A, au, t, len, surf, start);
+    }
+    const t0 = performance.now();
     for (let i = 0; i < total; i++) {
       if (failure) throw failure;
       if (isCancelled()) { venc.close(); throw new Error('cancel'); }
-      const t = i / fps;
+      const t = start + i / fps;
       A.step(au, t, 1 / fps, true);
-      AV.render(ctx, W, H, A, au, t, end, surf);
+      AV.render(ctx, W, H, A, au, t, len, surf, start);
       const vf = new VideoFrame(cv, { timestamp: Math.round(i * 1e6 / fps), duration: Math.round(1e6 / fps) });
       venc.encode(vf, { keyFrame: i % gop === 0 });
       vf.close();

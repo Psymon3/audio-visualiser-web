@@ -266,8 +266,9 @@ window.AV = window.AV || {};
     c.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
   }
 
-  // Dessine une image complète. A : analyseur, au : audio, t : instant, dur : durée de la vidéo.
-  AV.render = (ctx, W, H, A, au, t, dur, surf) => {
+  // Dessine une image complète. A : analyseur, au : audio, t : instant, dur : durée de la vidéo,
+  // from : instant où commence la vidéo (extrait), pour que la barre de progression parte de zéro.
+  AV.render = (ctx, W, H, A, au, t, dur, surf, from = 0) => {
     const P = AV.P, u = Math.min(W, H) / 1080, light = luminance(P.bg) > 0.55;
     PAL = [rgb(P.c1), rgb(P.c2), rgb(P.c3)];
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
@@ -308,7 +309,7 @@ window.AV = window.AV || {};
     let yb = story ? H * 0.78 : H - m;
     if (P.progress && dur > 0) {
       ctx.fillStyle = rgba(ink, 0.18); ctx.fillRect(m, yb, W - 2 * m, 4 * u);
-      ctx.fillStyle = P.c1; ctx.fillRect(m, yb, (W - 2 * m) * Math.min(1, t / dur), 4 * u);
+      ctx.fillStyle = P.c1; ctx.fillRect(m, yb, (W - 2 * m) * Math.min(1, Math.max(0, (t - from) / dur)), 4 * u);
       yb -= 28 * u;
     }
     if (P.textPos !== 'none' && (P.title || P.sub)) {

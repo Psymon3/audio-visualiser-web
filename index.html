@@ -28,7 +28,10 @@
     <div class="transport">
       <button class="round" id="play" aria-label="Lecture"></button>
       <span id="tcur">0:00</span>
-      <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Position">
+      <div class="seekwrap">
+        <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Position">
+        <i class="seg hide" id="seg"></i>
+      </div>
       <span id="tdur">0:00</span>
     </div>
     <p class="track" id="track">Chargement de la démo…</p>
@@ -155,11 +158,29 @@
         <label>Durée
           <select data-k="range">
             <option value="all">Morceau entier</option>
-            <option value="15">15 s</option>
-            <option value="30">30 s</option>
-            <option value="60">60 s</option>
+            <option value="cut">Extrait précis</option>
           </select>
         </label>
+      </div>
+      <div class="cut hide" id="cut">
+        <div class="cutrow">
+          <label for="cutA">Début</label>
+          <input type="text" id="cutA" inputmode="text" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="1:30" aria-describedby="cuthint">
+          <button class="btn" type="button" id="cutAnow" title="Prendre la position de lecture">Position actuelle</button>
+        </div>
+        <div class="cutrow">
+          <label for="cutB">Fin</label>
+          <input type="text" id="cutB" inputmode="text" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="1:55" aria-describedby="cuthint">
+          <button class="btn" type="button" id="cutBnow" title="Prendre la position de lecture">Position actuelle</button>
+        </div>
+        <div class="cutlen" role="group" aria-label="Durée depuis le début">
+          <span>Durée</span>
+          <button class="btn" type="button" data-len="15">15 s</button>
+          <button class="btn" type="button" data-len="30">30 s</button>
+          <button class="btn" type="button" data-len="60">60 s</button>
+        </div>
+        <button class="btn wide" type="button" id="cutplay">Écouter l'extrait</button>
+        <p class="hint" id="cuthint"></p>
       </div>
       <p class="hint" id="rate"></p>
       <button class="btn primary wide" id="export" style="margin-top:12px">Exporter en MP4</button>
