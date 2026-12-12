@@ -30,12 +30,20 @@
     ['spin', 'Rotation', -1, 1, 0.05, 0.15],
     ['sym', 'Branches (fractales, psyché)', 3, 12, 1, 6],
   ];
+  const SHAPE_SLIDERS = [
+    ['shapeEvery', 'Intervalle entre deux retours', 2, 30, 0.5, 8],
+    ['shapeHold', 'Durée sur la forme', 0.5, 10, 0.1, 2.5],
+    ['shapeTrans', 'Durée de la transition', 0.2, 3, 0.1, 0.8],
+    ['shapeSize', 'Taille de la forme', 0.5, 1.6, 0.05, 1],
+  ];
+  const SECONDS = ['shapeEvery', 'shapeHold', 'shapeTrans'];
   const DEF = {
     style: 'barres', pal: 0, c1: '#ff5a36', c2: '#ffb03a', c3: '#ffe9b0', bg: '#140906', bgMode: 'grad',
     mirror: false, title: '', sub: '', textPos: 'bl', progress: true,
     res: '1920x1080', fps: '30', q: 'high', range: 'all',
+    shapeMode: 'cycle', refCols: null, refCombo: 0, refThumb: '',
   };
-  SLIDERS.forEach(s => { DEF[s[0]] = s[5]; });
+  SLIDERS.concat(SHAPE_SLIDERS).forEach(s => { DEF[s[0]] = s[5]; });
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(STORE)) || {}; } catch { /* stockage indisponible */ }
   const P = AV.P = Object.assign({}, DEF, saved);
@@ -46,10 +54,12 @@
     `<button type="button" data-style="${k}" aria-pressed="false"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${ico}</svg>${l}</button>`).join('');
   $('#palettes').innerHTML = PALETTES.map((p, i) =>
     `<button type="button" data-pal="${i}" title="${p.n}" aria-label="Palette ${p.n}" aria-pressed="false" style="background:${p.bg}">${p.c.map(c => `<span style="background:${c}"></span>`).join('')}</button>`).join('');
-  $('#sliders').innerHTML = SLIDERS.map(([k, l, mn, mx, st]) =>
+  const sliderHTML = list => list.map(([k, l, mn, mx, st]) =>
     `<label class="field"><span>${l}</span><output id="o-${k}"></output><input type="range" data-k="${k}" min="${mn}" max="${mx}" step="${st}"></label>`).join('');
+  $('#sliders').innerHTML = sliderHTML(SLIDERS);
+  $('#shapesliders').innerHTML = sliderHTML(SHAPE_SLIDERS);
 
-  const fmtVal = (k, v) => k === 'count' || k === 'sym' ? String(v) : (+v).toFixed(2);
+  const fmtVal = (k, v) => k === 'count' || k === 'sym' ? String(v) : SECONDS.includes(k) ? `${(+v).toFixed(1)} s` : (+v).toFixed(2);
   function syncUI() {
     document.querySelectorAll('[data-k]').forEach(el => {
       const k = el.dataset.k;
@@ -59,6 +69,7 @@
     document.querySelectorAll('[data-style]').forEach(b => b.setAttribute('aria-pressed', b.dataset.style === P.style));
     document.querySelectorAll('[data-pal]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.pal === P.pal));
     const [w, h] = P.res.split('x').map(Number);
+    syncMedia();
     $('#rate').textContent = `${w}×${h}, ${P.fps} img/s, environ ${(AV.bitrateFor(w, h, +P.fps, P.q) / 1e6).toFixed(1)} Mb/s.`;
     fit();
   }
@@ -85,6 +96,77 @@
     try { AV.bgImage = await createImageBitmap(f); P.bgMode = 'image'; persist(); syncUI(); }
     catch { status('Image illisible.', true); }
   });
+
+  // ---------- Image de référence (palette) ----------
+  function applyRef() {
+    if (!P.refCols) return;
+    const p = AV.paletteFrom(P.refCols, P.refCombo);
+    Object.assign(P, { pal: -1, c1: p.c[0], c2: p.c[1], c3: p.c[2], bg: p.bg });
+    persist(); syncUI();
+  }
+  $('#reffile').addEventListener('change', async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const img = await createImageBitmap(f);
+      P.refCols = AV.extractColors(img); P.refCombo = 0;
+      const t = document.createElement('canvas'), s = 112 / Math.max(img.width, img.height);
+      t.width = Math.max(1, Math.round(img.width * s)); t.height = Math.max(1, Math.round(img.height * s));
+      t.getContext('2d').drawImage(img, 0, 0, t.width, t.height);
+      P.refThumb = t.toDataURL('image/jpeg', 0.8);
+      applyRef(); status('');
+    } catch { status('Image de référence illisible.', true); }
+    e.target.value = '';
+  });
+  $('#refnext').addEventListener('click', () => { P.refCombo = (P.refCombo || 0) + 1; applyRef(); });
+  $('#refapply').addEventListener('click', applyRef);
+
+  // ---------- Forme SVG ----------
+  const SHAPE_STORE = 'av-shape-v1';
+  let shapeName = '';
+  try {
+    const o = JSON.parse(localStorage.getItem(SHAPE_STORE));
+    if (o && o.pts) { AV.shape = AV.shapeFromJSON(o); shapeName = o.name || 'forme.svg'; }
+  } catch { /* forme absente ou abîmée */ }
+  function shapePath(sh) {
+    let d = '';
+    for (let i = 0; i < sh.n; i++) d += `${sh.brk[i] ? 'M' : 'L'}${sh.pts[i * 2].toFixed(3)} ${sh.pts[i * 2 + 1].toFixed(3)}`;
+    return d;
+  }
+  async function loadSvg(f) {
+    try {
+      const raw = AV.parseSvg(await f.text());
+      AV.shape = AV.prepShape(raw); shapeName = f.name;
+      try { localStorage.setItem(SHAPE_STORE, JSON.stringify({ name: f.name, ...AV.shapeToJSON(raw) })); } catch { /* trop gros */ }
+      if (P.shapeMode === 'off') P.shapeMode = 'cycle';
+      if (P.style !== 'cercles') { P.style = 'cercles'; A.reset(); }
+      persist(); syncUI(); status('');
+    } catch (err) { status(`SVG inutilisable : ${(err && err.message) || err}.`, true); }
+  }
+  $('#svgfile').addEventListener('change', e => { const f = e.target.files[0]; if (f) loadSvg(f); e.target.value = ''; });
+  $('#shapeclear').addEventListener('click', () => {
+    AV.shape = null; shapeName = '';
+    try { localStorage.removeItem(SHAPE_STORE); } catch { /* ignoré */ }
+    syncUI();
+  });
+
+  let shownShape = null;
+  function syncMedia() {
+    $('#refbox').classList.toggle('hide', !P.refCols);
+    if (P.refCols) {
+      $('#refthumb').src = P.refThumb || '';
+      $('#refthumb').classList.toggle('hide', !P.refThumb);
+      $('#refcols').innerHTML = P.refCols.map(o => `<span style="background:${o.hex};flex-grow:${(0.15 + o.w).toFixed(3)}"></span>`).join('');
+    }
+    $('#shapebox').classList.toggle('hide', !AV.shape);
+    if (AV.shape && shownShape !== AV.shape) { shownShape = AV.shape; $('#shapeprev path').setAttribute('d', shapePath(AV.shape)); }
+    $('#shapename').textContent = shapeName;
+    $('#shapesliders').classList.toggle('hide', !AV.shape || P.shapeMode === 'off' || P.shapeMode === 'always');
+    $('#shapehint').textContent = !AV.shape
+      ? "Importez un SVG (logo, silhouette, pictogramme) : le style Cercles reprendra sa forme de temps en temps."
+      : P.style !== 'cercles' ? 'La forme s\'applique au style Cercles.'
+      : P.shapeMode === 'bass' ? "Le cercle prend la forme sur un coup de basse marqué, au plus une fois par intervalle."
+      : P.shapeMode === 'cycle' ? 'Le cercle prend la forme à intervalle régulier, puis revient.' : '';
+  }
 
   // ---------- Audio ----------
   let au = null, actx = null, src = null, playing = false, t0 = 0, off = 0;
@@ -151,7 +233,7 @@
   });
   ['dragenter', 'dragover'].forEach(t => addEventListener(t, e => { e.preventDefault(); document.body.classList.add('dragging'); }));
   ['dragleave', 'drop'].forEach(t => addEventListener(t, e => { e.preventDefault(); if (t === 'drop' || !e.relatedTarget) document.body.classList.remove('dragging'); }));
-  addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f && f.type.startsWith('image/')) { $('#bgfile').files = e.dataTransfer.files; $('#bgfile').dispatchEvent(new Event('change')); } else loadFile(f); });
+  addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f && (f.type === 'image/svg+xml' || /\.svg$/i.test(f.name))) loadSvg(f); else if (f && f.type.startsWith('image/')) { $('#bgfile').files = e.dataTransfer.files; $('#bgfile').dispatchEvent(new Event('change')); } else loadFile(f); });
 
   // Démo synthétisée : grosse caisse, charleston, basse, nappes et arpège (16 s)
   async function demo() {
@@ -285,5 +367,5 @@
   syncUI(); playIcon();
   requestAnimationFrame(loop);
   demo().catch(() => { $('#track').textContent = 'Importez un fichier audio pour commencer.'; });
-  AV.debug = { get au() { return au; }, loadFile, play, pause };
+  AV.debug = { get au() { return au; }, loadFile, play, pause, loadSvg, A };
 }
