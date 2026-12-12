@@ -1,0 +1,119 @@
+// Analyse audio hors ligne : FFT maison calculée directement sur l'AudioBuffer.
+// La prévisualisation et l'export utilisent exactement le même calcul, image par image,
+// donc la vidéo exportée correspond à ce que l'on voit à l'écran.
+window.AV = window.AV || {};
+{
+  const N = 4096;                       // taille de la FFT (≈ 93 ms à 44,1 kHz)
+  const rev = new Uint16Array(N);
+  const bits = Math.log2(N);
+  for (let i = 0; i < N; i++) {
+    let r = 0;
+    for (let b = 0; b < bits; b++) r |= ((i >> b) & 1) << (bits - 1 - b);
+    rev[i] = r;
+  }
+  const cosT = new Float32Array(N / 2), sinT = new Float32Array(N / 2);
+  for (let k = 0; k < N / 2; k++) { cosT[k] = Math.cos(2 * Math.PI * k / N); sinT[k] = -Math.sin(2 * Math.PI * k / N); }
+  const hann = new Float32Array(N);
+  for (let i = 0; i < N; i++) hann[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1));
+  const re = new Float32Array(N), im = new Float32Array(N), mag = new Float32Array(N / 2 + 1);
+
+  // Spectre d'amplitude d'une fenêtre centrée sur l'instant t (secondes).
+  function spectrum(data, sr, t) {
+    const c = Math.round(t * sr) - N / 2, len = data.length;
+    for (let i = 0; i < N; i++) {
+      const s = c + i;
+      re[rev[i]] = (s >= 0 && s < len ? data[s] : 0) * hann[i];
+      im[i] = 0;
+    }
+    for (let size = 2; size <= N; size <<= 1) {
+      const half = size >> 1, step = N / size;
+      for (let i = 0; i < N; i += size) {
+        for (let j = 0; j < half; j++) {
+          const k = j * step, a = i + j, b = a + half;
+          const tr = re[b] * cosT[k] - im[b] * sinT[k];
+          const ti = re[b] * sinT[k] + im[b] * cosT[k];
+          re[b] = re[a] - tr; im[b] = im[a] - ti;
+          re[a] += tr; im[a] += ti;
+        }
+      }
+    }
+    for (let k = 0; k <= N / 2; k++) mag[k] = Math.hypot(re[k % N], im[k % N]) * 4 / N;
+  }
+
+  class Analyzer {
+    constructor() { this.n = 0; this.sr = 0; }
+
+    setup(n, sr) {
+      this.n = n; this.sr = sr;
+      this.lo = new Uint16Array(n); this.hi = new Uint16Array(n); this.fc = new Float32Array(n);
+      const fmin = 32, fmax = Math.min(16000, sr / 2 * 0.95), k = N / sr;
+      for (let i = 0; i < n; i++) {
+        const f0 = fmin * (fmax / fmin) ** (i / n), f1 = fmin * (fmax / fmin) ** ((i + 1) / n);
+        this.fc[i] = Math.sqrt(f0 * f1);
+        this.lo[i] = Math.floor(f0 * k);
+        this.hi[i] = Math.max(this.lo[i] + 1, Math.floor(f1 * k));
+      }
+      this.v = new Float32Array(n); this.peak = new Float32Array(n);
+      this.reset();
+    }
+
+    reset() {
+      if (this.v) { this.v.fill(0); this.peak.fill(0); }
+      this.hist = []; this.spin = 0; this.travel = 0; this.acc = 0;
+      this.bass = this.mid = this.high = this.level = 0;
+    }
+
+    // t : instant analysé ; dt : pas de temps pour le lissage ; adv : faire avancer
+    // les états animés (rotation, historique) — faux quand la lecture est en pause.
+    step(au, t, dt, adv) {
+      const P = AV.P;
+      if (this.n !== P.count || this.sr !== au.sr) this.setup(P.count, au.sr);
+      spectrum(au.mono, au.sr, t);
+      const k = N / au.sr, rel = Math.pow(P.smooth, dt * 60), dec = dt * 0.55;
+      let sb = 0, nb = 0, sm = 0, nm = 0, sh = 0, nh = 0, sa = 0;
+      for (let i = 0; i < this.n; i++) {
+        let m = 0;
+        if (this.hi[i] - this.lo[i] <= 1) {
+          const x = this.fc[i] * k, a = Math.floor(x), f = x - a;
+          m = mag[a] * (1 - f) + mag[a + 1] * f;
+        } else {
+          for (let b = this.lo[i]; b < this.hi[i]; b++) if (mag[b] > m) m = mag[b];
+        }
+        // dB avec une pente de +3 dB/octave pour compenser le spectre naturellement « rose » de la musique
+        const db = 20 * Math.log10(m + 1e-9) + 3 * Math.log2(this.fc[i] / 1000);
+        let x = Math.min(1, Math.max(0, (db + 68) / 60 * P.sens));
+        x = Math.pow(x, 1.35);
+        const o = this.v[i];
+        this.v[i] = x > o ? o + (x - o) * (1 - rel * 0.4) : x + (o - x) * rel;
+        this.peak[i] = Math.max(this.v[i], this.peak[i] - dec);
+        const v = this.v[i], f = this.fc[i];
+        sa += v;
+        if (f < 160) { sb += v; nb++; } else if (f < 2000) { sm += v; nm++; } else { sh += v; nh++; }
+      }
+      this.bass = nb ? sb / nb : 0; this.mid = nm ? sm / nm : 0; this.high = nh ? sh / nh : 0;
+      this.level = sa / this.n;
+
+      if (adv) {
+        this.spin += dt * P.spin * (0.6 + this.level * 1.6);
+        this.travel += dt * (0.12 + this.level * 1.3);
+        this.acc += dt;
+        while (this.acc >= 1 / 30) {                 // historique à cadence fixe : 30 instantanés/s
+          this.acc -= 1 / 30;
+          this.hist.unshift(Float32Array.from(this.v));
+          if (this.hist.length > 48) this.hist.pop();
+        }
+      }
+      if (!this.hist.length) this.hist.push(Float32Array.from(this.v));
+      else if (!adv) this.hist[0] = Float32Array.from(this.v);
+
+      // Point de départ stable de l'oscilloscope : premier passage par zéro montant
+      const d = au.mono, s0 = Math.max(1, Math.round(t * au.sr) - 1024);
+      this.w0 = s0;
+      for (let j = 0; j < 1024 && s0 + j < d.length; j++) {
+        if (d[s0 + j - 1] <= 0 && d[s0 + j] > 0) { this.w0 = s0 + j; break; }
+      }
+    }
+  }
+
+  AV.Analyzer = Analyzer;
+}

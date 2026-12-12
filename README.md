@@ -1,0 +1,50 @@
+# Visualiseur audio web
+
+Une page HTML + JavaScript qui transforme un fichier audio en vidéo MP4 de visualisation.
+Tout se passe dans le navigateur : pas de serveur, pas d'envoi de fichier.
+
+## Lancer
+
+Ouvrez `index.html` dans Chrome ou Edge (double-clic suffit, aucun build).
+Pour servir le dossier en local si vous préférez : `npx http-server .` puis http://localhost:8080.
+
+## Ce que fait l'app
+
+- Import par bouton ou glisser-déposer (MP3, WAV, OGG, FLAC, M4A… tout ce que le navigateur décode). Une démo de 16 s est synthétisée au démarrage.
+- 6 styles : **Barres** (spectre avec crêtes et reflet), **Ondes** (oscilloscope stéréo sur silhouette du spectre), **Cercles** (rayons autour d'un disque qui pulse sur les basses, particules), **Lignes** (paysage 3D de l'historique du spectre), **Fractales** (arbre à symétrie radiale piloté par basses, médiums et aigus), **Psyché** (kaléidoscope du spectre dans un tunnel de rétroaction : chaque image reprend la précédente agrandie, tournée et décalée en teinte ; zoom sur les basses, rotation sur les médiums, dérive des couleurs sur les aigus).
+- Réglages : 6 palettes + 3 couleurs et fond libres, fond uni / halo réactif / image, sensibilité, lissage, réaction aux basses, densité, épaisseur, lueur, rotation, nombre de branches, miroir, titre et sous-titre, barre de progression. Les réglages sont mémorisés dans le navigateur.
+- Export MP4 : 720p, 1080p, 1440p, 4K, carré, vertical 9:16 ; 24, 30 ou 60 img/s ; trois niveaux de qualité ; morceau entier ou extrait.
+
+## Comment marche l'export
+
+Le rendu est **hors ligne, image par image** (pas une capture d'écran en temps réel), donc la qualité est constante et indépendante de la puissance de la machine : une machine lente met juste plus de temps.
+
+1. `js/analyse.js` calcule une FFT (4096 points, fenêtre de Hann) directement sur l'`AudioBuffer` décodé, à l'instant exact de chaque image. La prévisualisation utilise le même calcul, donc ce que vous voyez est ce qui sera exporté.
+2. `js/styles.js` dessine l'image sur un canvas à la résolution finale.
+3. `js/export.js` encode chaque image en **H.264** avec `VideoEncoder` (WebCodecs), l'audio en **AAC 256 kb/s** avec `AudioEncoder` (repli automatique en Opus si l'AAC n'est pas disponible), puis assemble le fichier avec [mp4-muxer](https://github.com/Vanilagy/mp4-muxer) 5.2.2 (copie locale dans `lib/`, licence MIT).
+
+Débit vidéo : 0,08 / 0,16 / 0,30 bit par pixel et par image (Standard / Haute / Maximale), soit environ 5 / 10 / 19 Mb/s en 1080p30.
+
+## Compatibilité
+
+- **Chrome / Edge (Windows, macOS)** : H.264 + AAC, le cas idéal.
+- **Chrome sous Linux** : pas d'encodeur AAC, l'audio sort en Opus dans le MP4 (lu par VLC, Chrome, Firefox, la plupart des lecteurs récents ; moins bien par certains logiciels Apple).
+- **Firefox récent** : export possible, audio en Opus.
+- **Safari** : dépend de la version (WebCodecs audio récent).
+
+## Limites connues
+
+- La vidéo est assemblée en mémoire : un morceau de 5 min en 4K qualité maximale dépasse 1 Go de RAM. Pour les longs morceaux en 4K, préférez la qualité Haute.
+- La police Sora vient de Google Fonts ; hors ligne, le texte utilise la police système.
+
+## Fichiers
+
+```
+index.html        structure de la page
+style.css         mise en page de l'interface
+js/analyse.js     FFT et analyse (bandes, basses/médiums/aigus, historique)
+js/styles.js      rendu des 6 styles, lueur, texte
+js/export.js      encodage WebCodecs + multiplexage MP4
+js/app.js         interface, lecture, démo synthétisée, export
+lib/mp4-muxer.js  bibliothèque de multiplexage MP4 (MIT)
+```
