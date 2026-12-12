@@ -35,7 +35,7 @@ label{display:block;font-size:14px}
 .field output{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
 .field input[type=range]{grid-column:1/-1}
 input[type=range]{width:100%;accent-color:var(--acc);height:28px;margin:0}
-input[type=text],select{width:100%;font:inherit;font-size:16px;padding:9px 11px;border-radius:9px;border:1px solid var(--line);background:var(--field);color:var(--ink);min-height:44px}
+input[type=text],input[type=number],select{width:100%;font:inherit;font-size:16px;padding:9px 11px;border-radius:9px;border:1px solid var(--line);background:var(--field);color:var(--ink);min-height:44px}
 input[type=color]{width:100%;height:44px;border:1px solid var(--line);border-radius:9px;background:var(--field);padding:4px;cursor:pointer}
 .grid2,.grid3,.grid4{display:grid;gap:10px}
 .grid2{grid-template-columns:repeat(2,minmax(0,1fr))}.grid3{grid-template-columns:repeat(3,minmax(0,1fr))}.grid4{grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -56,6 +56,16 @@ button:focus-visible,input:focus-visible,select:focus-visible,label.btn:focus-wi
 .swatches button{height:40px;border-radius:9px;border:2px solid transparent;cursor:pointer;padding:5px;display:flex;gap:3px}
 .swatches button span{flex:1;border-radius:4px}
 .swatches button[aria-pressed=true]{border-color:var(--acc)}
+.formats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.formats button{display:grid;justify-items:center;align-content:end;gap:5px;padding:8px 2px 7px;border-radius:10px;border:1px solid var(--line);background:var(--field);color:var(--ink);font:12px/1.2 Sora,sans-serif;cursor:pointer;min-height:76px;text-align:center}
+.formats button i{display:block;border:2px solid currentColor;border-radius:3px;opacity:.75}
+.formats button small{font-size:11px;color:var(--mute);font-variant-numeric:tabular-nums}
+.formats button[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc);color:var(--acc)}
+.dims{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:end;margin-top:12px}
+.dims label{font-size:13px;color:var(--mute)}
+.dims input{font-variant-numeric:tabular-nums;padding:9px 8px}
+.dims select{padding:9px 2px 9px 8px}
+.btn.swap{padding:0;width:40px}
 .hint{font-size:13px;color:var(--mute);margin-top:8px}
 .bar{height:8px;border-radius:4px;background:var(--field);overflow:hidden;margin:12px 0 6px;border:1px solid var(--line)}
 .bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
@@ -71,5 +81,5 @@ button:focus-visible,input:focus-visible,select:focus-visible,label.btn:focus-wi
 .hide{display:none!important}
 .warn{color:#d4441f}
 @media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}.stage{position:static}}
-@media(max-width:600px){.top .btn{width:100%}.styles button{font-size:11px}}
+@media(max-width:600px){.top .btn{width:100%}.formats button{font-size:11px}.styles button{font-size:11px}}
 @media(prefers-reduced-motion:reduce){.bar i{transition:none}}

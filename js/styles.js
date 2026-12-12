@@ -1,6 +1,8 @@
 // Rendu d'une image : fond, visualiseur (5 styles), lueur, texte.
 // Toutes les tailles sont exprimées en unités u = min(W, H) / 1080, si bien que
 // le rendu est identique en prévisualisation et en 720p, 1080p ou 4K.
+// Les styles « en largeur » (barres, ondes, lignes) bornent leur hauteur utile par la largeur,
+// pour garder des proportions lisibles en vertical, carré ou panoramique.
 window.AV = window.AV || {};
 {
   const TAU = Math.PI * 2;
@@ -41,7 +43,8 @@ window.AV = window.AV || {};
     barres(c, W, H, u, A) {
       const P = AV.P, n = A.n, v = A.v, pk = A.peak;
       const m = W * 0.06, slot = (W - 2 * m) / n, bw = Math.max(1, slot * 0.72);
-      const mir = P.mirror, base = mir ? H * 0.5 : H * 0.72, maxH = mir ? H * 0.36 : H * 0.54;
+      const mir = P.mirror, maxH = mir ? Math.min(H * 0.36, W * 0.5) : Math.min(H * 0.54, W * 0.75);
+      const base = mir ? H * 0.5 : H * 0.5 + maxH * 0.4;
       const r = 5 * u * P.thick, g = hGrad(c, W);
       c.fillStyle = g;
       c.beginPath();
@@ -70,10 +73,10 @@ window.AV = window.AV || {};
 
     // Oscilloscope (gauche/droite) sur une silhouette de spectre
     ondes(c, W, H, u, A, au) {
-      const P = AV.P, n = A.n, v = A.v, cy = H / 2, mir = P.mirror;
+      const P = AV.P, n = A.n, v = A.v, cy = H / 2, mir = P.mirror, Hu = Math.min(H, W * 0.75);
       c.beginPath(); c.moveTo(0, cy);
-      for (let i = 0; i < n; i++) c.lineTo(W * i / (n - 1), cy - v[i] * H * 0.3);
-      if (mir) for (let i = n - 1; i >= 0; i--) c.lineTo(W * i / (n - 1), cy + v[i] * H * 0.3);
+      for (let i = 0; i < n; i++) c.lineTo(W * i / (n - 1), cy - v[i] * Hu * 0.3);
+      if (mir) for (let i = n - 1; i >= 0; i--) c.lineTo(W * i / (n - 1), cy + v[i] * Hu * 0.3);
       else c.lineTo(W, cy);
       c.closePath(); c.fillStyle = rgba(P.c3, 0.16); c.fill();
 
@@ -86,7 +89,7 @@ window.AV = window.AV || {};
         for (let p = 0; p < pts; p++) {
           const s = d[A.w0 + Math.floor(p * len / pts)] || 0;
           const taper = Math.sqrt(Math.sin(Math.PI * p / (pts - 1)));
-          const x = W * 0.04 + p / (pts - 1) * W * 0.92, y = cy - s * au.gain * H * 0.3 * P.sens * taper;
+          const x = W * 0.04 + p / (pts - 1) * W * 0.92, y = cy - s * au.gain * Hu * 0.3 * P.sens * taper;
           p ? c.lineTo(x, y) : c.moveTo(x, y);
         }
         c.lineWidth = (top ? 3 : 2) * u * P.thick;
@@ -158,8 +161,9 @@ window.AV = window.AV || {};
     // Paysage de lignes : l'historique du spectre défile vers l'horizon
     lignes(c, W, H, u, A) {
       const P = AV.P, hs = A.hist, n = A.n, cx = W / 2, steps = 96;
+      const Hu = Math.min(H, W * 0.75), top = (H - Hu) * 0.55;      // bande utile, un peu sous le centre si l'image est haute
       for (let j = hs.length - 1; j >= 0; j--) {
-        const d = j / 47, y0 = H * (0.86 - 0.6 * d), half = W * 0.44 * (1 - 0.42 * d), amp = H * 0.32 * (1 - 0.55 * d);
+        const d = j / 47, y0 = top + Hu * (0.86 - 0.6 * d), half = W * 0.44 * (1 - 0.42 * d), amp = Hu * 0.32 * (1 - 0.55 * d);
         const sp = hs[j], line = new Path2D();
         for (let p = 0; p <= steps; p++) {
           const x = -1 + 2 * p / steps, fi = (1 - Math.abs(x)) * (n - 1), i0 = Math.floor(fi), f = fi - i0;
@@ -299,8 +303,9 @@ window.AV = window.AV || {};
     }
     ctx.drawImage(layer, 0, 0);
 
-    const ink = light ? '#111111' : '#ffffff', m = 64 * u;
-    let yb = H - m;
+    // Story : le bas (~20 %) et le haut sont couverts par l'interface des réseaux, on remonte le texte.
+    const ink = light ? '#111111' : '#ffffff', m = 64 * u, story = P.fmt === 'story';
+    let yb = story ? H * 0.78 : H - m;
     if (P.progress && dur > 0) {
       ctx.fillStyle = rgba(ink, 0.18); ctx.fillRect(m, yb, W - 2 * m, 4 * u);
       ctx.fillStyle = P.c1; ctx.fillRect(m, yb, (W - 2 * m) * Math.min(1, t / dur), 4 * u);

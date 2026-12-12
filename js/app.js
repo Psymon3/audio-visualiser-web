@@ -37,16 +37,54 @@
     ['shapeSize', 'Taille de la forme', 0.5, 1.6, 0.05, 1],
   ];
   const SECONDS = ['shapeEvery', 'shapeHold', 'shapeTrans'];
+  // Formats d'image : clé, libellé, rapport largeur:hauteur. La définition fixe le petit côté.
+  const FORMATS = [
+    ['169', 'Paysage 16:9', 16, 9],
+    ['916', 'Vertical 9:16', 9, 16],
+    ['story', 'Story', 9, 16],
+    ['11', 'Carré 1:1', 1, 1],
+    ['45', 'Portrait 4:5', 4, 5],
+    ['43', 'Classique 4:3', 4, 3],
+    ['219', 'Cinéma 21:9', 64, 27],
+    ['custom', 'Libre', 0, 0],
+  ];
+  // Limites de l'encodeur H.264 : dimensions paires, côté de 144 à 4096 px,
+  // au plus 36 864 macroblocs de 16×16 par image (niveau 5.1/5.2, soit la 4K DCI).
+  const MIN_SIDE = 144, MAX_SIDE = 4096, MAX_MB = 36864;
+  const even = v => Math.max(2, Math.round(v / 2) * 2);
+  function legalSize(w, h) {
+    w = Math.max(1, +w || 0); h = Math.max(1, +h || 0);
+    let k = Math.min(1, MAX_SIDE / w, MAX_SIDE / h);
+    k = Math.max(k, MIN_SIDE / Math.min(w, h));
+    w *= k; h *= k;
+    if (w * h > MAX_MB * 256) { const r = Math.sqrt(MAX_MB * 256 / (w * h)); w *= r; h *= r; }
+    w = Math.min(MAX_SIDE, Math.max(MIN_SIDE, even(w))); h = Math.min(MAX_SIDE, Math.max(MIN_SIDE, even(h)));
+    while (Math.ceil(w / 16) * Math.ceil(h / 16) > MAX_MB) { if (w >= h) w -= 2; else h -= 2; }
+    return [w, h];
+  }
+  function presetSize(fmt, scale) {
+    const f = FORMATS.find(x => x[0] === fmt);
+    if (!f || !f[2]) return null;
+    const s = +scale || 1080, [, , rw, rh] = f;
+    return legalSize(rw >= rh ? s * rw / rh : s, rw >= rh ? s : s * rh / rw);
+  }
+  const dims = () => P.res.split('x').map(Number);
   const DEF = {
     style: 'barres', pal: 0, c1: '#ff5a36', c2: '#ffb03a', c3: '#ffe9b0', bg: '#140906', bgMode: 'grad',
     mirror: false, title: '', sub: '', textPos: 'bl', progress: true,
-    res: '1920x1080', fps: '30', q: 'high', range: 'all',
+    res: '1920x1080', fmt: '169', scale: '1080', fps: '30', q: 'high', range: 'all',
     shapeMode: 'cycle', refCols: null, refCombo: 0, refThumb: '',
   };
   SLIDERS.concat(SHAPE_SLIDERS).forEach(s => { DEF[s[0]] = s[5]; });
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(STORE)) || {}; } catch { /* stockage indisponible */ }
   const P = AV.P = Object.assign({}, DEF, saved);
+  if (!saved.fmt && saved.res) {                // anciens réglages : retrouver le format correspondant
+    const hit = FORMATS.flatMap(f => ['720', '1080', '1440', '2160'].map(sc => [f[0], sc]))
+      .find(([f, sc]) => f !== 'story' && String(presetSize(f, sc)) === saved.res.replace('x', ','));
+    if (hit) [P.fmt, P.scale] = hit; else P.fmt = 'custom';
+  }
+  { const [w, h] = legalSize(...P.res.split('x')); P.res = `${w}x${h}`; }
   const persist = () => { try { localStorage.setItem(STORE, JSON.stringify(P)); } catch { /* ignoré */ } };
 
   // ---------- Construction de l'interface ----------
@@ -57,6 +95,10 @@
   const sliderHTML = list => list.map(([k, l, mn, mx, st]) =>
     `<label class="field"><span>${l}</span><output id="o-${k}"></output><input type="range" data-k="${k}" min="${mn}" max="${mx}" step="${st}"></label>`).join('');
   $('#sliders').innerHTML = sliderHTML(SLIDERS);
+  $('#formats').innerHTML = FORMATS.map(([k, l, rw, rh]) => {
+    const iw = rw ? Math.round(22 * Math.min(1, rw / rh)) : 18, ih = rw ? Math.round(22 * Math.min(1, rh / rw)) : 18;
+    return `<button type="button" data-fmt="${k}" aria-pressed="false"><i style="width:${iw}px;height:${ih}px${rw ? '' : ';border-style:dashed'}"></i>${l}<small></small></button>`;
+  }).join('');
   $('#shapesliders').innerHTML = sliderHTML(SHAPE_SLIDERS);
 
   const fmtVal = (k, v) => k === 'count' || k === 'sym' ? String(v) : SECONDS.includes(k) ? `${(+v).toFixed(1)} s` : (+v).toFixed(2);
@@ -68,15 +110,52 @@
     });
     document.querySelectorAll('[data-style]').forEach(b => b.setAttribute('aria-pressed', b.dataset.style === P.style));
     document.querySelectorAll('[data-pal]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.pal === P.pal));
-    const [w, h] = P.res.split('x').map(Number);
+    if (P.fmt !== 'custom') { const sz = presetSize(P.fmt, P.scale); if (sz) P.res = `${sz[0]}x${sz[1]}`; }
+    const [w, h] = dims();
+    document.querySelectorAll('[data-fmt]').forEach(b => {
+      b.setAttribute('aria-pressed', b.dataset.fmt === P.fmt);
+      const sz = b.dataset.fmt === 'custom' ? [w, h] : presetSize(b.dataset.fmt, P.scale);
+      b.querySelector('small').textContent = b.dataset.fmt === 'custom' && P.fmt !== 'custom' ? 'L × H' : `${sz[0]}×${sz[1]}`;
+    });
+    if (document.activeElement !== $('#fw')) $('#fw').value = w;
+    if (document.activeElement !== $('#fh')) $('#fh').value = h;
+    if (!fmtNote) {
+      const g = (a, b) => (b ? g(b, a % b) : a), d = g(w, h);
+      fmtNote = `Rapport ${Math.max(w, h) / d > 32 ? (w >= h ? `${(w / h).toFixed(2).replace('.', ',')}:1` : `1:${(h / w).toFixed(2).replace('.', ',')}`) : `${w / d}:${h / d}`}` + (P.fmt === 'story' ? ', texte remonté hors des zones couvertes par l\'interface (Instagram, TikTok).' : '.');
+    }
+    $('#fmthint').textContent = fmtNote; $('#fmthint').classList.toggle('warn', fmtWarn);
     syncMedia();
     $('#rate').textContent = `${w}×${h}, ${P.fps} img/s, environ ${(AV.bitrateFor(w, h, +P.fps, P.q) / 1e6).toFixed(1)} Mb/s.`;
     fit();
   }
 
+  // ---------- Format d'image ----------
+  let fmtNote = '', fmtWarn = false;
+  $('#formats').addEventListener('click', e => {
+    const b = e.target.closest('[data-fmt]'); if (!b) return;
+    P.fmt = b.dataset.fmt; fmtNote = ''; fmtWarn = false; persist(); syncUI();
+  });
+  function setCustom(w, h, quiet) {
+    const [lw, lh] = legalSize(w, h);
+    fmtWarn = !quiet && lw !== Math.round(+w) || lh !== Math.round(+h);
+    fmtNote = fmtWarn ? `Ajusté à ${lw}×${lh} : l'encodeur H.264 veut des dimensions paires, de ${MIN_SIDE} à ${MAX_SIDE} px, et au plus environ 9,4 millions de pixels.` : '';
+    P.fmt = 'custom'; P.res = `${lw}x${lh}`;
+    persist(); syncUI();
+  }
+  ['#fw', '#fh'].forEach(id => {
+    $(id).addEventListener('change', () => setCustom($('#fw').value, $('#fh').value));
+    $(id).addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
+  });
+  $('#fswap').addEventListener('click', () => {
+    const [w, h] = dims();
+    const f = FORMATS.find(x => x[0] === P.fmt), twin = f && f[2] && FORMATS.find(x => x[2] === f[3] && x[3] === f[2] && x[0] !== 'story');
+    if (twin) { P.fmt = twin[0]; fmtNote = ''; fmtWarn = false; persist(); syncUI(); } else setCustom(h, w);
+  });
+
   document.addEventListener('input', e => {
     const el = e.target, k = el.dataset && el.dataset.k;
     if (!k) return;
+    if (k === 'scale') { fmtNote = ''; fmtWarn = false; if (P.fmt === 'custom') { const [w, h] = dims(), m = Math.min(w, h); P.scale = el.value; setCustom(w * +el.value / m, h * +el.value / m, true); return; } }
     P[k] = el.type === 'checkbox' ? el.checked : el.type === 'range' ? +el.value : el.value;
     if (['c1', 'c2', 'c3', 'bg'].includes(k)) P.pal = -1;
     persist(); syncUI();
@@ -280,7 +359,7 @@
   // ---------- Prévisualisation ----------
   const view = $('#view'), vctx = view.getContext('2d'), screen = $('#screen'), surf = AV.makeSurface();
   function fit() {
-    const [w, h] = P.res.split('x').map(Number);
+    const [w, h] = dims();
     screen.style.aspectRatio = `${w} / ${h}`;
     screen.style.width = `min(100%, calc(68vh * ${(w / h).toFixed(4)}))`;
     const r = screen.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
@@ -317,7 +396,7 @@
   $('#export').addEventListener('click', async () => {
     if (!au || exporting) return;
     pause();
-    const [W, H] = P.res.split('x').map(Number), fps = +P.fps;
+    const [W, H] = dims(), fps = +P.fps;
     const end = P.range === 'all' ? au.dur : Math.min(au.dur, +P.range);
     exporting = true; cancelled = false;
     $('#export').disabled = true; $('#prog').classList.remove('hide'); $('#result').classList.add('hide');
