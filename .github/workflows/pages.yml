@@ -23,17 +23,15 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Récupérer main
-        uses: actions/checkout@v4
-        with:
-          ref: main
-          path: src-main
-
-      - name: Récupérer dev
-        uses: actions/checkout@v4
-        with:
-          ref: dev
-          path: src-dev
+      # Le dépôt utilise le format d'objets SHA-256, que actions/checkout ne
+      # sait pas encore cloner : on clone donc directement avec git.
+      - name: Récupérer main et dev
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          url="https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git clone --depth 1 --branch main "$url" src-main
+          git clone --depth 1 --branch dev  "$url" src-dev
 
       - name: Assembler le site
         run: |
