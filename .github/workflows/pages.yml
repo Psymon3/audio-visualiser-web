@@ -1,0 +1,59 @@
+# Déploie GitHub Pages à chaque push sur main ou dev :
+#   - main  -> racine du site   (https://psymon3.github.io/audio-visualiser-web/)
+#   - dev   -> sous-dossier /dev/ (https://psymon3.github.io/audio-visualiser-web/dev/)
+# Prérequis : Settings > Pages > Source = "GitHub Actions",
+# et la branche dev autorisée dans Settings > Environments > github-pages.
+name: Déploiement Pages (main + dev)
+
+on:
+  push:
+    branches: [main, dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: src-main
+
+      - name: Récupérer dev
+        uses: actions/checkout@v4
+        with:
+          ref: dev
+          path: src-dev
+
+      - name: Assembler le site
+        run: |
+          mkdir -p _site/dev
+          rsync -a --exclude='.git' --exclude='.github' src-main/ _site/
+          rsync -a --exclude='.git' --exclude='.github' src-dev/ _site/dev/
+          touch _site/.nojekyll
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
