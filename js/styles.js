@@ -95,27 +95,63 @@ window.AV = window.AV || {};
       });
     },
 
-    // Rayons autour d'un disque qui pulse avec les basses
+    // Rayons autour d'un disque qui pulse avec les basses. Avec une forme SVG importée,
+    // le disque se transforme par moments en ce contour (A.shapeW : 0 = cercle, 1 = forme).
     cercles(c, W, H, u, A) {
       const P = AV.P, n = A.n, v = A.v, cx = W / 2, cy = H / 2, S = Math.min(W, H);
       const R0 = S * 0.19 * (1 + 0.22 * A.bass * P.react);
+      const sh = AV.shape, w = sh ? A.shapeW || 0 : 0;
+      const SR = S * 0.3 * (+P.shapeSize || 1) * (1 + 0.12 * A.bass * P.react);
       particles(c, W, H, u, A, R0, 90);
+
+      // Contour (cercle ↔ forme) mis à l'échelle k autour du centre
+      const outline = k => {
+        c.beginPath();
+        if (!w) { c.arc(cx, cy, R0 * k, 0, TAU); return; }
+        const m = sh.n, pts = sh.pts, cut = w > 0.3;
+        for (let j = 0; j <= m; j++) {
+          const i = j % m, a = i / m * TAU - Math.PI / 2;
+          const x = cx + ((1 - w) * Math.cos(a) * R0 + w * pts[i * 2] * SR) * k;
+          const y = cy + ((1 - w) * Math.sin(a) * R0 + w * pts[i * 2 + 1] * SR) * k;
+          if (j === 0 || (cut && sh.brk[i] && j < m)) c.moveTo(x, y);
+          else if (cut && j === m && sh.brk[0] && sh.brk.indexOf(1, 1) > 0) break;
+          else c.lineTo(x, y);
+        }
+      };
+      // Point de base et direction d'un rayon d'angle a, décalé de off vers l'extérieur
+      const base = (a, off) => {
+        const ca = Math.cos(a), sa = Math.sin(a);
+        if (!w) return [cx + ca * (R0 + off), cy + sa * (R0 + off), ca, sa];
+        const m = sh.n, f0 = (((a + Math.PI / 2) / TAU) % 1 + 1) % 1 * m;
+        let i = Math.floor(f0) % m, j = (i + 1) % m, f = f0 - Math.floor(f0);
+        if (sh.brk[j]) { j = i; f = 0; }
+        const P_ = sh.pts, N_ = sh.nrm;
+        const px = P_[i * 2] + (P_[j * 2] - P_[i * 2]) * f, py = P_[i * 2 + 1] + (P_[j * 2 + 1] - P_[i * 2 + 1]) * f;
+        const nx = N_[i * 2] + (N_[j * 2] - N_[i * 2]) * f, ny = N_[i * 2 + 1] + (N_[j * 2 + 1] - N_[i * 2 + 1]) * f;
+        let dx = (1 - w) * ca + w * nx, dy = (1 - w) * sa + w * ny;
+        const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
+        const bx = (1 - w) * ca * R0 + w * px * SR, by = (1 - w) * sa * R0 + w * py * SR;
+        return [cx + bx + dx * off, cy + by + dy * off, dx, dy];
+      };
+
       for (let k = 1; k <= 2; k++) {
-        c.beginPath(); c.arc(cx, cy, R0 * (1.35 + k * 0.32) * (1 + A.mid * 0.25 * k), 0, TAU);
+        outline((1.35 + k * 0.32) * (1 + A.mid * 0.25 * k) * (1 - w * 0.12 * k));
         c.strokeStyle = colorAt(k / 2, 0.22); c.lineWidth = 1.5 * u * P.thick; c.stroke();
       }
       const core = c.createRadialGradient(cx, cy, 0, cx, cy, R0);
-      core.addColorStop(0, rgba(P.c1, 0.15 + 0.5 * A.bass)); core.addColorStop(1, rgba(P.c1, 0));
+      core.addColorStop(0, rgba(P.c1, (0.15 + 0.5 * A.bass) * (1 - 0.7 * w))); core.addColorStop(1, rgba(P.c1, 0));
       c.fillStyle = core; c.beginPath(); c.arc(cx, cy, R0, 0, TAU); c.fill();
-      c.beginPath(); c.arc(cx, cy, R0, 0, TAU); c.strokeStyle = P.c2; c.lineWidth = 4 * u * P.thick; c.stroke();
-      const lw = Math.max(2 * u, TAU * R0 / n * 0.5) * Math.min(1.6, P.thick / 1.5);
+      c.lineJoin = 'round';
+      outline(1); c.strokeStyle = P.c2; c.lineWidth = 4 * u * P.thick; c.stroke();
+      const lw = Math.max(2 * u, TAU * R0 / n * 0.5) * Math.min(1.6, P.thick / 1.5) * (1 - 0.3 * w);
+      const len = S * 0.24 * (1 - 0.45 * w);
       c.lineCap = 'round'; c.lineWidth = lw;
       for (let i = 0; i < n; i++) {
         const b = i < n / 2 ? i * 2 : (n - 1 - i) * 2 + 1;      // spectre en miroir gauche/droite
         const val = v[Math.min(n - 1, b)], a = A.spin + i / n * TAU - Math.PI / 2;
-        const r1 = R0 + 10 * u, r2 = r1 + 2 * u + val * S * 0.24;
+        const [x1, y1, dx, dy] = base(a, 10 * u), r = 2 * u + val * len;
         c.strokeStyle = colorAt(val);
-        c.beginPath(); c.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); c.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2); c.stroke();
+        c.beginPath(); c.moveTo(x1, y1); c.lineTo(x1 + dx * r, y1 + dy * r); c.stroke();
       }
     },
 

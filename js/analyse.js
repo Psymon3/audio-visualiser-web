@@ -61,6 +61,27 @@ window.AV = window.AV || {};
       if (this.v) { this.v.fill(0); this.peak.fill(0); }
       this.hist = []; this.spin = 0; this.travel = 0; this.acc = 0;
       this.bass = this.mid = this.high = this.level = 0;
+      this.shapeW = 0; this.shapeLin = 0; this.shapeT = 0; this.shapeIdle = 1e9; this.bassAvg = 0;
+    }
+
+    // Poids de la forme SVG : 0 = cercle, 1 = forme importée.
+    shapeStep(t, dt, adv) {
+      const P = AV.P, mode = AV.shape ? P.shapeMode : 'off';
+      if (mode === 'always') { this.shapeW = 1; return; }
+      if (mode === 'cycle') { this.shapeW = AV.cycleWeight(t, +P.shapeEvery, +P.shapeHold, +P.shapeTrans); return; }
+      if (mode !== 'bass') { this.shapeW = 0; this.shapeLin = 0; return; }
+      if (adv) {
+        // Déclenchée par un coup de basse nettement au-dessus de la moyenne, au plus une fois par intervalle
+        this.bassAvg += (this.bass - this.bassAvg) * Math.min(1, dt / 1.5);
+        this.shapeIdle += dt;
+        if (this.shapeT <= 0 && this.shapeIdle >= +P.shapeEvery && this.bass > Math.max(0.3, this.bassAvg * 1.25)) {
+          this.shapeT = +P.shapeHold + +P.shapeTrans; this.shapeIdle = -this.shapeT;
+        }
+        this.shapeT -= dt;
+        const target = this.shapeT > 0 ? 1 : 0, sp = dt / Math.max(0.05, +P.shapeTrans);
+        this.shapeLin = target > this.shapeLin ? Math.min(1, this.shapeLin + sp) : Math.max(0, this.shapeLin - sp);
+      }
+      const x = this.shapeLin; this.shapeW = x * x * (3 - 2 * x);
     }
 
     // t : instant analysé ; dt : pas de temps pour le lissage ; adv : faire avancer
@@ -92,6 +113,7 @@ window.AV = window.AV || {};
       }
       this.bass = nb ? sb / nb : 0; this.mid = nm ? sm / nm : 0; this.high = nh ? sh / nh : 0;
       this.level = sa / this.n;
+      this.shapeStep(t, dt, adv);
 
       if (adv) {
         this.spin += dt * P.spin * (0.6 + this.level * 1.6);

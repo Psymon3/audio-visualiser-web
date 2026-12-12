@@ -60,6 +60,14 @@ button:focus-visible,input:focus-visible,select:focus-visible,label.btn:focus-wi
 .bar{height:8px;border-radius:4px;background:var(--field);overflow:hidden;margin:12px 0 6px;border:1px solid var(--line)}
 .bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
 .result video{width:100%;border-radius:10px;margin-top:12px;background:#000}
+.sub{font-size:13px;color:var(--mute)}
+.refbox,.shapebox{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
+.refbox img{width:56px;height:56px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+.refcols{display:flex;flex:1 1 120px;height:28px;border-radius:7px;overflow:hidden;border:1px solid var(--line)}
+.refcols span{flex:1}
+.refbox .btn,.shapebox .btn{min-height:36px;padding:0 12px;font-size:13px}
+.shapebox svg{width:56px;height:56px;border-radius:8px;border:1px solid var(--line);background:var(--field);color:var(--acc);flex:none}
+.shapebox span{flex:1;font-size:13px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hide{display:none!important}
 .warn{color:#d4441f}
 @media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}.stage{position:static}}

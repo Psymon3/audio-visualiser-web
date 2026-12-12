@@ -61,6 +61,39 @@
           <input type="file" id="bgfile" accept="image/*" style="font-size:13px;margin-top:8px">
         </label>
       </div>
+      <label class="sub" style="margin-top:14px">Image de référence (le visualiseur reprend ses couleurs)
+        <input type="file" id="reffile" accept="image/*" style="display:block;font-size:13px;margin-top:8px">
+      </label>
+      <div class="refbox hide" id="refbox">
+        <img id="refthumb" alt="Image de référence">
+        <div class="refcols" id="refcols" title="Couleurs extraites de l'image"></div>
+        <button class="btn" id="refnext" type="button">Autre combinaison</button>
+        <button class="btn" id="refapply" type="button">Réappliquer</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>Forme vectorielle (SVG)</h2>
+      <div class="grid2">
+        <label>Fichier SVG
+          <input type="file" id="svgfile" accept=".svg,image/svg+xml" style="font-size:13px;margin-top:8px">
+        </label>
+        <label>Retour à la forme
+          <select data-k="shapeMode">
+            <option value="cycle">Périodique</option>
+            <option value="bass">Sur les basses</option>
+            <option value="always">Permanent</option>
+            <option value="off">Désactivé</option>
+          </select>
+        </label>
+      </div>
+      <div class="shapebox hide" id="shapebox">
+        <svg id="shapeprev" viewBox="-1.15 -1.15 2.3 2.3" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="0.05" stroke-linejoin="round"/></svg>
+        <span id="shapename"></span>
+        <button class="btn" id="shapeclear" type="button">Retirer</button>
+      </div>
+      <div id="shapesliders"></div>
+      <p class="hint" id="shapehint"></p>
     </section>
 
     <section>
@@ -136,6 +169,7 @@
 </main>
 
 <script src="lib/mp4-muxer.js"></script>
+<script src="js/media.js"></script>
 <script src="js/analyse.js"></script>
 <script src="js/styles.js"></script>
 <script src="js/export.js"></script>

@@ -13,6 +13,8 @@ Pour servir le dossier en local si vous préférez : `npx http-server .` puis ht
 - Import par bouton ou glisser-déposer (MP3, WAV, OGG, FLAC, M4A… tout ce que le navigateur décode). Une démo de 16 s est synthétisée au démarrage.
 - 6 styles : **Barres** (spectre avec crêtes et reflet), **Ondes** (oscilloscope stéréo sur silhouette du spectre), **Cercles** (rayons autour d'un disque qui pulse sur les basses, particules), **Lignes** (paysage 3D de l'historique du spectre), **Fractales** (arbre à symétrie radiale piloté par basses, médiums et aigus), **Psyché** (kaléidoscope du spectre dans un tunnel de rétroaction : chaque image reprend la précédente agrandie, tournée et décalée en teinte ; zoom sur les basses, rotation sur les médiums, dérive des couleurs sur les aigus).
 - Réglages : 6 palettes + 3 couleurs et fond libres, fond uni / halo réactif / image, sensibilité, lissage, réaction aux basses, densité, épaisseur, lueur, rotation, nombre de branches, miroir, titre et sous-titre, barre de progression. Les réglages sont mémorisés dans le navigateur.
+- **Image de référence** : importez une photo ou une illustration ; ses couleurs dominantes sont extraites (k-means sur une version réduite de l'image) et deviennent les 3 couleurs et le fond du visualiseur. « Autre combinaison » propose un autre trio parmi les couleurs extraites.
+- **Forme vectorielle (SVG)** : importez un SVG (logo, silhouette, pictogramme ; bouton ou glisser-déposer). Le style **Cercles** se transforme par moments en ce contour : les rayons se posent le long du tracé, puis reviennent au cercle. Modes : périodique (intervalle, durée sur la forme, durée de transition), sur les basses (déclenché par un coup de basse marqué, au plus une fois par intervalle), permanent ou désactivé. La forme est aussi présente dans l'export MP4.
 - Export MP4 : 720p, 1080p, 1440p, 4K, carré, vertical 9:16 ; 24, 30 ou 60 img/s ; trois niveaux de qualité ; morceau entier ou extrait.
 
 ## Comment marche l'export
@@ -42,7 +44,8 @@ Débit vidéo : 0,08 / 0,16 / 0,30 bit par pixel et par image (Standard / Haute 
 ```
 index.html        structure de la page
 style.css         mise en page de l'interface
-js/analyse.js     FFT et analyse (bandes, basses/médiums/aigus, historique)
+js/media.js       palette extraite d'une image, lecture et échantillonnage des SVG
+js/analyse.js     FFT et analyse (bandes, basses/médiums/aigus, historique, poids de la forme)
 js/styles.js      rendu des 6 styles, lueur, texte
 js/export.js      encodage WebCodecs + multiplexage MP4
 js/app.js         interface, lecture, démo synthétisée, export
