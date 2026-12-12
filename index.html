@@ -36,6 +36,25 @@
 
   <aside class="panel">
     <section>
+      <h2>Format d'image</h2>
+      <div class="formats" id="formats"></div>
+      <div class="dims">
+        <label>Définition
+          <select data-k="scale">
+            <option value="720">720p</option>
+            <option value="1080">1080p</option>
+            <option value="1440">1440p</option>
+            <option value="2160">4K</option>
+          </select>
+        </label>
+        <label>Largeur (px)<input type="number" id="fw" min="144" max="4096" step="2" inputmode="numeric"></label>
+        <button class="btn swap" id="fswap" type="button" title="Inverser largeur et hauteur" aria-label="Inverser largeur et hauteur"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg></button>
+        <label>Hauteur (px)<input type="number" id="fh" min="144" max="4096" step="2" inputmode="numeric"></label>
+      </div>
+      <p class="hint" id="fmthint"></p>
+    </section>
+
+    <section>
       <h2>Style</h2>
       <div class="styles" id="styles"></div>
     </section>
@@ -121,16 +140,6 @@
     <section>
       <h2>Export MP4</h2>
       <div class="grid2">
-        <label>Résolution
-          <select data-k="res">
-            <option value="1280x720">720p</option>
-            <option value="1920x1080">1080p</option>
-            <option value="2560x1440">1440p</option>
-            <option value="3840x2160">4K UHD</option>
-            <option value="1080x1080">Carré 1:1</option>
-            <option value="1080x1920">Vertical 9:16</option>
-          </select>
-        </label>
         <label>Images/s
           <select data-k="fps">
             <option value="24">24</option><option value="30">30</option><option value="60">60</option>
