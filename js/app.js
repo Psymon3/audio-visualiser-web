@@ -22,6 +22,7 @@
     ['lissajous', 'Lissajous', '<path d="M12 3c5 0 8 4 4 9s-9 9-11 6 3-9 7-12 8-3 7 1-6 10-9 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>'],
     ['blob', 'Blob', '<path d="M12 3c3 0 4 2 6 3s3 4 2 7-2 5-5 6-6 1-8-1-4-5-3-8 3-4 4-5 2-2 4-2z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3"/>'],
     ['flux', 'Particules', '<path d="M3 8c4-3 7 3 11 0s5-2 7-1M3 14c4-3 7 3 11 0s5-2 7-1" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="2 3"/><circle cx="6" cy="19" r="1.3"/><circle cx="18" cy="4" r="1.3"/>'],
+    ['anneau', 'Anneau', '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'],
   ];
   // clé, libellé, min, max, pas, défaut
   const SLIDERS = [
@@ -34,7 +35,7 @@
     ['spin', 'Rotation', -1, 1, 0.05, 0.15],
     ['sym', 'Branches', 3, 12, 1, 6],
   ];
-  const BG_SLIDERS = [['bgMotion', 'Mouvement de l\'image de fond', 0, 1, 0.05, 0.5]];
+  const BG_SLIDERS = [['bgMotion', 'Mouvement du fond', 0, 1, 0.05, 0.5], ['bgDim', 'Assombrir le fond', 0, 0.9, 0.05, 0.55]];
   const COVER_SLIDERS = [['coverSize', 'Taille de l\'image', 0.5, 1.6, 0.05, 1]];
   const FX_SLIDERS = [
     ['fxShake', 'Secousse', 0, 1, 0.05, 0],
@@ -48,8 +49,10 @@
   const TEXT_SLIDERS = [['textReact', 'Réaction du texte au son', 0, 1, 0.05, 0]];
   const LYR_SLIDERS = [['lyrSize', 'Taille des paroles', 0.5, 2, 0.05, 1], ['lyrOffset', 'Décalage des paroles', -5, 5, 0.1, 0]];
   const EXPORT_SLIDERS = [['fadeIn', 'Fondu d\'entrée', 0, 5, 0.1, 0], ['fadeOut', 'Fondu de sortie', 0, 5, 0.1, 0]];
+  const PROG_SLIDERS = [['progSize', 'Taille de la progression', 0.5, 2.5, 0.05, 1]];
+  const LOGO_SLIDERS = [['logoSize', 'Taille du logo', 0.04, 0.4, 0.01, 0.12], ['logoOpacity', 'Opacité du logo', 0.05, 1, 0.05, 0.8]];
   const SEQ_SLIDERS = [['seqEvery', 'Intervalle', 4, 60, 1, 16], ['seqFade', 'Durée du fondu', 0.3, 6, 0.1, 2]];
-  const ALL_SLIDERS = SLIDERS.concat(BG_SLIDERS, COVER_SLIDERS, FX_SLIDERS, TEXT_SLIDERS, LYR_SLIDERS, EXPORT_SLIDERS, SEQ_SLIDERS);
+  const ALL_SLIDERS = SLIDERS.concat(BG_SLIDERS, COVER_SLIDERS, FX_SLIDERS, TEXT_SLIDERS, LYR_SLIDERS, EXPORT_SLIDERS, SEQ_SLIDERS, PROG_SLIDERS, LOGO_SLIDERS);
   const SHAPE_SLIDERS = [
     ['shapeEvery', 'Intervalle entre deux retours', 2, 30, 0.5, 8],
     ['shapeHold', 'Durée sur la forme', 0.5, 10, 0.1, 2.5],
@@ -57,7 +60,7 @@
     ['shapeSize', 'Taille de la forme', 0.5, 1.6, 0.05, 1],
   ];
   // Styles qui savent prendre la forme d'un SVG importé
-  const SHAPE_STYLES = ['barres', 'ondes', 'cercles', 'lignes', 'fractales', 'psyche', 'spectro', 'lissajous', 'blob', 'flux'];
+  const SHAPE_STYLES = ['barres', 'ondes', 'cercles', 'lignes', 'fractales', 'psyche', 'spectro', 'lissajous', 'blob', 'flux', 'anneau'];
   const SECONDS = ['shapeEvery', 'shapeHold', 'shapeTrans', 'fadeIn', 'fadeOut', 'lyrOffset', 'seqEvery', 'seqFade'];
   // Formats d'image : clé, libellé, rapport largeur:hauteur. La définition fixe le petit côté.
   const FORMATS = [
@@ -93,12 +96,13 @@
   const dims = () => P.res.split('x').map(Number);
   const DEF = {
     style: 'barres', pal: 0, c1: '#ff5a36', c2: '#ffb03a', c3: '#ffe9b0', bg: '#140906', bgMode: 'grad',
-    mirror: false, title: '', sub: '', textPos: 'bl', progress: true,
+    mirror: false, title: '', sub: '', textPos: 'bl', autoTitle: '', autoSub: '',
+    progBar: 'line', progTime: 'none', progPos: 'bottom', progRef: 'video', logoPos: 'tr',
     res: '1920x1080', fmt: '169', scale: '1080', fps: '30', q: 'high', range: 'all', cutA: 0, cutB: 30,
     shapeMode: 'cycle', refCols: null, refCombo: 0, refThumb: '',
-    coverShape: 'circle', font: 'Sora', textColor: 'auto', lyrPos: 'bottom',
+    coverShape: 'circle', font: 'Sora', textColor: 'auto', lyrPos: 'bottom', lyrMode: 'line',
     codec: 'avc', mblur: '1', toDisk: false,
-    seqMode: 'off', seqOrder: 'list', seqStyles: STYLES.map(x => x[0]),
+    seqMode: 'off', seqOrder: 'list', seqStyles: STYLES.map(x => x[0]), beatSrc: 'onset', beatDiv: '1',
   };
   ALL_SLIDERS.concat(SHAPE_SLIDERS).forEach(s => { DEF[s[0]] = s[5]; });
   let saved = {};
@@ -111,6 +115,8 @@
   }
   { const [w, h] = legalSize(...P.res.split('x')); P.res = `${w}x${h}`; }
   if (/^\d+$/.test(P.range)) { P.cutA = 0; P.cutB = +P.range; P.range = 'cut'; }   // anciens choix 15 / 30 / 60 s
+  if ('progress' in saved && !('progBar' in saved)) P.progBar = saved.progress ? 'line' : 'none';   // ancienne case à cocher
+  delete P.progress;
   const persist = () => { try { localStorage.setItem(STORE, JSON.stringify(P)); } catch { /* ignoré */ } };
 
   const screen = $('#screen');
@@ -135,6 +141,8 @@
   $('#lyrsliders').innerHTML = sliderHTML(LYR_SLIDERS);
   $('#exportsliders').innerHTML = sliderHTML(EXPORT_SLIDERS);
   $('#seqsliders').innerHTML = sliderHTML(SEQ_SLIDERS);
+  $('#progsliders').innerHTML = sliderHTML(PROG_SLIDERS);
+  $('#logosliders').innerHTML = sliderHTML(LOGO_SLIDERS);
   $('#seqpick').innerHTML = STYLES.map(([k, l]) => `<button type="button" data-seq="${k}" aria-pressed="false">${l}</button>`).join('');
   if (!Array.isArray(P.seqStyles)) P.seqStyles = STYLES.map(x => x[0]);
   $('#fontsel').innerHTML = AV.FONTS.map(f => `<option value="${f}" style="font-family:'${f}'">${f}</option>`).join('');
@@ -142,6 +150,8 @@
   const fmtVal = (k, v) => k === 'count' || k === 'sym' ? String(v)
     : k === 'lyrOffset' ? `${+v > 0 ? '+' : ''}${(+v).toFixed(1)} s`
     : k === 'fadeIn' || k === 'fadeOut' ? (+v ? `${(+v).toFixed(1)} s` : 'aucun')
+    : k === 'logoSize' || k === 'logoOpacity' ? `${Math.round(+v * 100)} %`
+    : k === 'progSize' ? `× ${(+v).toFixed(2).replace('.', ',')}`
     : SECONDS.includes(k) ? `${(+v).toFixed(1)} s` : (+v).toFixed(2);
   function syncUI() {
     document.querySelectorAll('[data-k]').forEach(el => {
@@ -212,11 +222,74 @@
     Object.assign(P, { pal: +b.dataset.pal, c1: p.c[0], c2: p.c[1], c3: p.c[2], bg: p.bg });
     persist(); syncUI();
   });
+  const isVideo = f => /^video\//.test(f.type) || /\.(mp4|m4v|mov|webm|mkv)$/i.test(f.name);
   $('#bgfile').addEventListener('change', async e => {
     const f = e.target.files[0]; if (!f) return;
+    if (isVideo(f)) { await loadBgVideo(f); e.target.value = ''; return; }
     try { AV.bgImage = await createImageBitmap(f); P.bgMode = 'image'; persist(); syncUI(); }
     catch { status('Image illisible.', true); }
   });
+
+  // ---------- Vidéo de fond en boucle ----------
+  // Aperçu : un élément <video> muet, recalé sur la position de lecture. Export : le fichier MP4 est
+  // décodé image par image (js/bgvideo.js) ; pour les autres formats, la <video> est positionnée à chaque image.
+  const bgVideoEl = document.createElement('video');
+  bgVideoEl.muted = true; bgVideoEl.loop = true; bgVideoEl.playsInline = true; bgVideoEl.preload = 'auto';
+  bgVideoEl.setAttribute('aria-hidden', 'true'); bgVideoEl.className = 'bgv';
+  screen.prepend(bgVideoEl);
+  // Stockage local des fichiers trop gros pour localStorage (IndexedDB)
+  const idb = (mode, fn) => new Promise((res, rej) => {
+    const r = indexedDB.open('visualiseur-audio', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('files');
+    r.onerror = () => rej(r.error);
+    r.onsuccess = () => {
+      const tx = r.result.transaction('files', mode), q = fn(tx.objectStore('files'));
+      tx.oncomplete = () => { res(q && q.result); r.result.close(); }; tx.onerror = () => rej(tx.error);
+    };
+  });
+  const idbPut = (k, v) => idb('readwrite', st => st.put(v, k)).catch(() => {});
+  const idbGet = k => idb('readonly', st => st.get(k)).catch(() => null);
+  const idbDel = k => idb('readwrite', st => st.delete(k)).catch(() => {});
+  async function setBgVideo(file, activate) {
+    const url = URL.createObjectURL(file), old = AV.bgVideoSrc;
+    bgVideoEl.src = url;
+    await new Promise((res, rej) => { bgVideoEl.onloadeddata = res; bgVideoEl.onerror = () => rej(new Error('format que ce navigateur ne lit pas')); });
+    if (old && old.url) URL.revokeObjectURL(old.url);
+    let buf = null;
+    try {
+      const b = await file.arrayBuffer(), info = AV.demuxMp4(b);
+      if (info && typeof VideoDecoder === 'function' && (await VideoDecoder.isConfigSupported(info.config)).supported) buf = b;
+    } catch { /* pas un MP4 décodable : repli */ }
+    AV.bgVideoSrc = { url, buf, name: file.name, size: file.size };
+    AV.bgVideo = { frame: bgVideoEl, get w() { return bgVideoEl.videoWidth; }, get h() { return bgVideoEl.videoHeight; } };
+    if (activate) P.bgMode = 'video';
+    persist(); syncUI();
+  }
+  async function loadBgVideo(f) {
+    try { await setBgVideo(f, true); idbPut('bgvideo', f); status(''); }
+    catch (err) { status(`Vidéo de fond inutilisable : ${(err && err.message) || err}.`, true); }
+  }
+  $('#bgvclear').addEventListener('click', () => {
+    if (AV.bgVideoSrc) URL.revokeObjectURL(AV.bgVideoSrc.url);
+    AV.bgVideoSrc = null; AV.bgVideo = null; bgVideoEl.removeAttribute('src'); bgVideoEl.load();
+    if (P.bgMode === 'video') P.bgMode = 'grad';
+    idbDel('bgvideo'); persist(); syncUI();
+  });
+  idbGet('bgvideo').then(f => { if (f) setBgVideo(f, false).catch(() => {}); });
+  // Recale la vidéo sur la position de lecture (t modulo sa durée).
+  function syncBgVideo(t, on) {
+    const v = bgVideoEl, d = v.duration;
+    if (!on || !AV.bgVideo || !(d > 0)) { if (!v.paused) v.pause(); return; }
+    const vt = ((t % d) + d) % d;
+    let diff = Math.abs(v.currentTime - vt); diff = Math.min(diff, d - diff);
+    if (playing) {
+      if (v.paused) { v.currentTime = vt; v.play().catch(() => {}); }
+      else if (diff > 0.25) v.currentTime = vt;
+    } else {
+      if (!v.paused) v.pause();
+      if (diff > 0.02 && !v.seeking) v.currentTime = vt;
+    }
+  }
 
   // ---------- Image de référence (palette) ----------
   function applyRef() {
@@ -225,17 +298,18 @@
     Object.assign(P, { pal: -1, c1: p.c[0], c2: p.c[1], c3: p.c[2], bg: p.bg });
     persist(); syncUI();
   }
+  function setRefImage(img) {
+    P.refCols = AV.extractColors(img); P.refCombo = 0;
+    const t = document.createElement('canvas'), s = 112 / Math.max(img.width, img.height);
+    t.width = Math.max(1, Math.round(img.width * s)); t.height = Math.max(1, Math.round(img.height * s));
+    t.getContext('2d').drawImage(img, 0, 0, t.width, t.height);
+    P.refThumb = t.toDataURL('image/jpeg', 0.8);
+    applyRef();
+  }
   $('#reffile').addEventListener('change', async e => {
     const f = e.target.files[0]; if (!f) return;
-    try {
-      const img = await createImageBitmap(f);
-      P.refCols = AV.extractColors(img); P.refCombo = 0;
-      const t = document.createElement('canvas'), s = 112 / Math.max(img.width, img.height);
-      t.width = Math.max(1, Math.round(img.width * s)); t.height = Math.max(1, Math.round(img.height * s));
-      t.getContext('2d').drawImage(img, 0, 0, t.width, t.height);
-      P.refThumb = t.toDataURL('image/jpeg', 0.8);
-      applyRef(); status('');
-    } catch { status('Image de référence illisible.', true); }
+    try { setRefImage(await createImageBitmap(f)); status(''); }
+    catch { status('Image de référence illisible.', true); }
     e.target.value = '';
   });
   $('#refnext').addEventListener('click', () => { P.refCombo = (P.refCombo || 0) + 1; applyRef(); });
@@ -290,6 +364,7 @@
       fractales: 'Les arbres poussent depuis le contour.', psyche: 'L\'anneau central prend la forme ; la rétroaction en fait un tunnel.',
       spectro: 'La forme sert de pochoir au spectrogramme.', lissajous: 'Le repère prend la forme et la figure épouse sa silhouette.',
       blob: 'Les contours du blob se posent sur la forme.', flux: 'Les particules dessinent la forme.',
+      anneau: 'L\'anneau et ses échos épousent la forme.',
     }[P.style] || '';
     const mode = { bass: 'Elle apparaît sur un coup de basse marqué, au plus une fois par intervalle.', cycle: 'Elle apparaît à intervalle régulier, puis s\'efface.', always: 'Elle reste en permanence.' }[P.shapeMode];
     $('#shapehint').textContent = !AV.shape
@@ -300,15 +375,15 @@
 
   // ---------- Image centrale (pochette, logo) ----------
   const COVER_STORE = 'av-cover-v1';
-  let coverName = '', coverURL = '';
-  async function setCover(blobOrUrl, name, persistIt) {
+  let coverName = '', coverURL = '', coverAuto = false;     // coverAuto : pochette lue dans les tags du fichier audio
+  async function setCover(blobOrUrl, name, persistIt, auto = false) {
     const src = typeof blobOrUrl === 'string' ? await (await fetch(blobOrUrl)).blob() : blobOrUrl;
     let img = await createImageBitmap(src);
     if (Math.max(img.width, img.height) > 1600) {        // on garde une copie raisonnable
       const s = 1600 / Math.max(img.width, img.height);
       img = await createImageBitmap(img, { resizeWidth: Math.round(img.width * s), resizeHeight: Math.round(img.height * s), resizeQuality: 'high' });
     }
-    AV.cover = img; coverName = name;
+    AV.cover = img; coverName = name; coverAuto = auto;
     if (coverURL) URL.revokeObjectURL(coverURL);
     coverURL = URL.createObjectURL(src);
     if (!booted) return;
@@ -317,22 +392,69 @@
         const s = Math.min(1, 1024 / Math.max(img.width, img.height)), t = document.createElement('canvas');
         t.width = Math.round(img.width * s); t.height = Math.round(img.height * s);
         t.getContext('2d').drawImage(img, 0, 0, t.width, t.height);
-        localStorage.setItem(COVER_STORE, JSON.stringify({ name, data: t.toDataURL('image/webp', 0.9) }));
+        localStorage.setItem(COVER_STORE, JSON.stringify({ name, auto, data: t.toDataURL('image/webp', 0.9) }));
       } catch { /* trop gros pour le stockage local : gardée pour cette session */ }
     }
     syncUI();
   }
-  try { const o = JSON.parse(localStorage.getItem(COVER_STORE)); if (o && o.data) setCover(o.data, o.name, false).catch(() => {}); } catch { /* absente */ }
+  try { const o = JSON.parse(localStorage.getItem(COVER_STORE)); if (o && o.data) setCover(o.data, o.name, false, !!o.auto).catch(() => {}); } catch { /* absente */ }
   $('#coverfile').addEventListener('change', async e => {
     const f = e.target.files[0]; if (!f) return;
     try { await setCover(f, f.name, true); status(''); } catch { status('Image centrale illisible.', true); }
     e.target.value = '';
   });
-  $('#coverclear').addEventListener('click', () => {
-    AV.cover = null; coverName = '';
+  function clearCover() {
+    AV.cover = null; coverName = ''; coverAuto = false;
     try { localStorage.removeItem(COVER_STORE); } catch { /* ignoré */ }
     syncUI();
+  }
+  $('#coverclear').addEventListener('click', clearCover);
+  $('#covercols').addEventListener('click', () => { if (AV.cover) setRefImage(AV.cover); });
+
+  // ---------- Logo / filigrane ----------
+  const LOGO_STORE = 'av-logo-v1';
+  let logoName = '', logoData = '';
+  // Image matricielle à partir d'un fichier ou d'une data: URL ; les SVG sont rastérisés (1024 px au plus).
+  async function rasterize(src, maxSide) {
+    const blob = typeof src === 'string' ? await (await fetch(src)).blob() : src;
+    const url = URL.createObjectURL(blob);
+    try {
+      const im = new Image(); im.src = url; await im.decode();
+      let w = im.naturalWidth, h = im.naturalHeight;
+      if (blob.type === 'image/svg+xml' || /^data:image\/svg/.test(String(src))) {
+        const vb = (await blob.text()).match(/viewBox\s*=\s*["']\s*[-\d.e]+[\s,]+[-\d.e]+[\s,]+([\d.e]+)[\s,]+([\d.e]+)/i);
+        if (vb && +vb[1] > 0 && +vb[2] > 0) { w = +vb[1]; h = +vb[2]; }
+        const k = maxSide / Math.max(w, h); w *= k; h *= k;
+      }
+      if (!w || !h) throw new Error('image vide');
+      const k = Math.min(1, maxSide / Math.max(w, h)), c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+      const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, c.height);
+      return c;
+    } finally { URL.revokeObjectURL(url); }
+  }
+  async function setLogo(src, name, persistIt) {
+    const c = await rasterize(src, 1024);
+    AV.logo = await createImageBitmap(c); logoName = name;
+    const k = Math.min(1, 512 / Math.max(c.width, c.height)), t = document.createElement('canvas');
+    t.width = Math.round(c.width * k); t.height = Math.round(c.height * k);
+    t.getContext('2d').drawImage(c, 0, 0, t.width, t.height);
+    logoData = t.toDataURL('image/png');
+    if (persistIt) try { localStorage.setItem(LOGO_STORE, JSON.stringify({ name, data: logoData })); } catch { /* trop gros : gardé pour cette session */ }
+    if (booted) syncUI();
+  }
+  function clearLogo() {
+    AV.logo = null; logoName = ''; logoData = '';
+    try { localStorage.removeItem(LOGO_STORE); } catch { /* ignoré */ }
+    syncUI();
+  }
+  try { const o = JSON.parse(localStorage.getItem(LOGO_STORE)); if (o && o.data) setLogo(o.data, o.name, false).catch(() => {}); } catch { /* absent */ }
+  $('#logofile').addEventListener('change', async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try { await setLogo(f, f.name, true); status(''); } catch { status('Logo illisible.', true); }
+    e.target.value = '';
   });
+  $('#logoclear').addEventListener('click', clearLogo);
 
   // ---------- Paroles ----------
   const LYR_STORE = 'av-lyrics-v1';
@@ -368,13 +490,13 @@
     syncUI();
   });
   // ---------- Réglages affichés seulement quand ils ont un effet ----------
-  const COVER_STYLES = ['cercles', 'fractales', 'psyche', 'blob', 'flux'];
+  const COVER_STYLES = ['anneau', 'cercles', 'fractales', 'psyche', 'blob', 'flux'];
   const USES = {                     // styles qui utilisent chaque réglage du panneau Rendu
-    count: ['barres', 'ondes', 'cercles', 'lignes', 'psyche', 'spectro', 'blob', 'flux'],
-    spin: ['cercles', 'fractales', 'psyche', 'lissajous', 'blob'],
+    count: ['barres', 'ondes', 'cercles', 'lignes', 'psyche', 'spectro', 'blob', 'flux', 'anneau'],
+    spin: ['cercles', 'fractales', 'psyche', 'lissajous', 'blob', 'anneau'],   // Anneau : rotation du disque vinyle
     sym: ['fractales', 'psyche'],
     mirror: ['barres', 'ondes', 'spectro'],
-    react: ['cercles', 'fractales', 'psyche', 'lissajous', 'blob', 'flux'],
+    react: ['cercles', 'fractales', 'psyche', 'lissajous', 'blob', 'flux', 'anneau'],
   };
   const field = k => { const el = document.querySelector(`[data-k="${k}"]`); return el && el.closest('label'); };
   const show = (k, on) => { const el = field(k); if (el) el.classList.toggle('hide', !on); };
@@ -399,8 +521,15 @@
     show('textColor', hasText); show('textReact', hasText);
     show('font', hasText || hasLyr);
     // Paroles : réglages seulement avec un fichier chargé
-    show('lyrPos', !!AV.lyrics);
+    show('lyrPos', !!AV.lyrics); show('lyrMode', hasLyr);
+    // Tempo : la cadence n'a de sens qu'avec la grille
+    show('beatDiv', P.beatSrc === 'tempo' && !!AV.tempo);
     $('#lyrsliders').classList.toggle('hide', !hasLyr);
+    // Progression : position et taille seulement si quelque chose est affiché ; repère seulement pour un extrait
+    const prog = P.progBar !== 'none' || P.progTime !== 'none';
+    show('progPos', prog); show('progSize', prog); show('progRef', prog && P.range === 'cut');
+    // Logo : réglages seulement avec une image chargée
+    show('logoPos', !!AV.logo); $('#logosliders').classList.toggle('hide', !AV.logo);
     // Export
     $('#todisk').closest('label').classList.toggle('hide', !diskOK);
   }
@@ -443,12 +572,29 @@
   function syncExtras() {
     syncSeq();
     syncVisibility();
-    $('#bgsliders').classList.toggle('hide', P.bgMode !== 'image');
+    const bgMedia = (P.bgMode === 'image' && AV.bgImage) || (P.bgMode === 'video' && AV.bgVideo);
+    $('#bgsliders').classList.toggle('hide', !bgMedia);
+    $('#bgvbox').classList.toggle('hide', !AV.bgVideoSrc);
+    if (AV.bgVideoSrc) $('#bgvname').textContent = `${AV.bgVideoSrc.name} · ${fmtT(bgVideoEl.duration || 0)} en boucle`;
+    const bh = P.bgMode === 'video' ? (!AV.bgVideoSrc ? 'Choisissez une vidéo (MP4, WebM, MOV…) : elle tourne en boucle derrière le visualiseur, sans son.'
+      : AV.bgVideoSrc.buf ? 'La vidéo est décodée image par image à l\'export : elle reste calée sur la musique.'
+      : 'Ce format n\'est pas décodable image par image : l\'export se fera dans la page, plus lentement. Un MP4 (H.264) est idéal.')
+      : P.bgMode === 'image' && !AV.bgImage ? 'Choisissez une image de fond.' : '';
+    $('#bghint').textContent = bh; $('#bghint').classList.toggle('hide', !bh);
     $('#coverbox').classList.toggle('hide', !AV.cover);
     if (AV.cover) { $('#coverthumb').src = coverURL; $('#covername').textContent = coverName; }
+    $('#logobox').classList.toggle('hide', !AV.logo);
+    if (AV.logo) { if ($('#logothumb').getAttribute('src') !== logoData) $('#logothumb').src = logoData; $('#logoname').textContent = logoName; }
     $('#lyrbox').classList.toggle('hide', !AV.lyrics);
     $('#lyrname').textContent = AV.lyrics ? `${lyrName} · ${AV.lyrics.filter(l => l.text).length} lignes` : '';
-    $('#lyrhint').textContent = AV.lyrics ? 'Ajustez le décalage si les paroles arrivent trop tôt ou trop tard.' : 'Importez un fichier .lrc ou .srt : les paroles s\'affichent ligne par ligne, avec la suivante en plus petit.';
+    const T = AV.tempo, bpm = T && Math.round(T.bpm);
+    $('#tempohint').textContent = !T ? 'Secousse, zoom, éclair et aberration réagissent aux attaques détectées sur les basses.' + (P.beatSrc === 'tempo' ? ' Tempo non détecté sur ce morceau : la grille est indisponible.' : '')
+      : P.beatSrc === 'tempo' ? `Tempo détecté : ${bpm} BPM. Les effets et les pulsations des styles tombent sur la grille. Si le tempo semble doublé ou divisé par deux, changez la cadence.`
+      : `Tempo détecté : ${bpm} BPM. Les effets réagissent aux attaques des basses ; « Tempo » les cale sur les temps et les mesures.`;
+    const timed = AV.lyrics && AV.lyrics.some(l => l.w);
+    $('#lyrhint').textContent = !AV.lyrics ? 'Importez un fichier .lrc ou .srt : les paroles s\'affichent ligne par ligne, avec la suivante en plus petit.'
+      : P.lyrMode === 'karaoke' ? (timed ? 'Minutage mot à mot lu dans le fichier. ' : 'Pas de minutage par mot dans ce fichier : il est estimé d\'après la durée de chaque ligne (un .lrc « enrichi » avec <mm:ss.xx> devant chaque mot est exact). ') + 'Ajustez le décalage si les paroles arrivent trop tôt ou trop tard.'
+      : 'Ajustez le décalage si les paroles arrivent trop tôt ou trop tard.' + (timed ? ' Ce fichier est minuté mot à mot : essayez l\'affichage karaoké.' : '');
     const C = AV.CODECS[P.codec] || AV.CODECS.avc;
     $('#codechint').textContent = P.codec === 'vp9a'
       ? 'WebM VP9 avec couche alpha : fond transparent (damier dans l\'aperçu), audio Opus. À superposer dans un logiciel de montage (Kdenlive, Shotcut, OBS, DaVinci Resolve…).'
@@ -459,14 +605,189 @@
     screen.classList.toggle('checker', P.codec === 'vp9a');
   }
 
+
+  // ---------- Thèmes, préréglages et liens de partage ----------
+  // Un préréglage contient tous les réglages sauf ceux propres au morceau (titre, extrait…) ;
+  // il peut aussi emporter la forme SVG et le logo. Un thème ne touche qu'à l'apparence.
+  const PRESET_STORE = 'av-presets-v1';
+  const SONG_KEYS = ['title', 'sub', 'autoTitle', 'autoSub', 'range', 'cutA', 'cutB', 'toDisk', 'refCols', 'refCombo', 'refThumb'];
+  const PRESET_KEYS = Object.keys(DEF).filter(k => !SONG_KEYS.includes(k));
+  const THEME_KEYS = ['style', 'pal', 'c1', 'c2', 'c3', 'bg', 'bgMode', ...SLIDERS.map(x => x[0]), 'mirror',
+    ...FX_SLIDERS.map(x => x[0]), 'font', 'textColor', 'textReact', 'progBar', 'progTime', 'progSize'];
+  const THEMES = [
+    { name: 'Néon', p: { style: 'anneau', pal: -1, c1: '#ff2bd6', c2: '#7a5cff', c3: '#21e6ff', bg: '#07030f', glow: 1.5, thick: 1.6, fxChroma: 0.25, fxZoom: 0.3, fxFlash: 0.12, font: 'Montserrat' } },
+    { name: 'Rétro VHS', p: { style: 'ondes', pal: -1, c1: '#ff5d73', c2: '#ffd166', c3: '#7afcff', bg: '#17121f', bgMode: 'flat', glow: 0.5, thick: 2, fxScan: 0.65, fxGrain: 0.55, fxChroma: 0.6, fxVignette: 0.6, fxShake: 0.12, font: 'Space Mono', progBar: 'none', progTime: 'elapsed' } },
+    { name: 'Minimal', p: { style: 'barres', pal: -1, c1: '#161616', c2: '#4d4d4d', c3: '#e4572e', bg: '#f3f1ec', bgMode: 'flat', glow: 0, thick: 1, count: 64, smooth: 0.7, font: 'Sora', progTime: 'both' } },
+    { name: 'Synthwave', p: { style: 'lignes', pal: -1, c1: '#ff2a6d', c2: '#d16bff', c3: '#05d9e8', bg: '#0d0221', glow: 1.3, fxScan: 0.25, fxVignette: 0.45, fxZoom: 0.2, font: 'Bebas Neue', progBar: 'wave' } },
+    { name: 'Lo-fi', p: { style: 'blob', pal: -1, c1: '#f4a582', c2: '#c3aed6', c3: '#fde2c7', bg: '#221a24', glow: 0.5, smooth: 0.78, fxGrain: 0.4, fxVignette: 0.5, font: 'Playfair Display', progTime: 'remain' } },
+    { name: 'Club', p: { style: 'psyche', pal: -1, c1: '#00ffa3', c2: '#ff00a8', c3: '#ffe600', bg: '#050505', glow: 1.2, fxFlash: 0.35, fxZoom: 0.5, fxShake: 0.25, fxChroma: 0.3, font: 'Bebas Neue' } },
+  ];
+  const SLIDER_OF = Object.fromEntries(ALL_SLIDERS.concat(SHAPE_SLIDERS).map(x => [x[0], x]));
+  // Ne garde que des valeurs valides : un lien ou un fichier reçu d'ailleurs ne peut rien injecter.
+  function sanitize(src) {
+    const out = {};
+    if (!src || typeof src !== 'object') return out;
+    for (const k of PRESET_KEYS) {
+      if (!(k in src)) continue;
+      const v = src[k], d = DEF[k], sl = SLIDER_OF[k];
+      if (sl) { const x = +v; if (Number.isFinite(x)) out[k] = Math.min(sl[3], Math.max(sl[2], x)); }
+      else if (k === 'seqStyles') { if (Array.isArray(v)) out[k] = STYLES.map(x => x[0]).filter(x => v.includes(x)); }
+      else if (['c1', 'c2', 'c3', 'bg'].includes(k)) { if (/^#[0-9a-f]{6}$/i.test(v)) out[k] = String(v).toLowerCase(); }
+      else if (k === 'res') { const m = /^(\d+)x(\d+)$/.exec(v); if (m) { const [w, h] = legalSize(m[1], m[2]); out[k] = `${w}x${h}`; } }
+      else if (k === 'pal') { if (Number.isInteger(v) && v >= -1 && v < PALETTES.length) out[k] = v; }
+      else if (k === 'style') { if (STYLES.some(x => x[0] === v)) out[k] = v; }
+      else if (k === 'fmt') { if (FORMATS.some(x => x[0] === v)) out[k] = v; }
+      else if (typeof d === 'boolean') out[k] = !!v;
+      else {
+        const sel = document.querySelector(`select[data-k="${k}"]`);
+        if (sel && [...sel.options].some(o => o.value === String(v) && !o.disabled)) out[k] = String(v);
+      }
+    }
+    return out;
+  }
+  const shapeJSON = () => { try { const o = JSON.parse(localStorage.getItem(SHAPE_STORE)); if (o && o.pts) return o; } catch { /* absente */ } return AV.shape ? { name: shapeName, ...AV.shapeToJSON(AV.shape) } : null; };
+  // Réglages actuels sous forme de préréglage (assets : forme SVG et logo inclus).
+  const currentPreset = (name, assets = true) => {
+    const params = {};
+    for (const k of PRESET_KEYS) params[k] = Array.isArray(P[k]) ? P[k].slice() : P[k];
+    const o = { app: 'visualiseur-audio', v: 1, name, params };
+    if (assets) { o.shape = AV.shape ? shapeJSON() : null; o.logo = AV.logo ? { name: logoName, data: logoData } : null; }
+    return o;
+  };
+  let undo = null;
+  // kind : 'theme' (apparence seulement), 'preset' (tout sauf le morceau), 'undo' (retour exact, assets compris).
+  async function applyPreset(pre, kind, msg) {
+    const before = currentPreset('', true), clean = sanitize(pre.params || {});
+    // Un thème garde l'image ou la vidéo de fond choisie par l'utilisateur.
+    const keepBg = kind === 'theme' && ((P.bgMode === 'image' && AV.bgImage) || (P.bgMode === 'video' && AV.bgVideo));
+    const keys = (kind === 'theme' ? THEME_KEYS : PRESET_KEYS).filter(k => !(keepBg && k === 'bgMode'));
+    for (const k of keys) P[k] = k in clean ? clean[k] : Array.isArray(DEF[k]) ? DEF[k].slice() : DEF[k];
+    if (codecOK && !codecOK[P.codec]) P.codec = 'avc';
+    if (P.fmt === 'custom' && !clean.res) P.fmt = DEF.fmt;
+    let warn = '';
+    try {
+      if (pre.shape && Array.isArray(pre.shape.pts) && Array.isArray(pre.shape.brk)) {
+        AV.shape = AV.shapeFromJSON(pre.shape); shapeName = String(pre.shape.name || 'forme.svg').slice(0, 80);
+        try { localStorage.setItem(SHAPE_STORE, JSON.stringify({ name: shapeName, pts: pre.shape.pts, brk: pre.shape.brk })); } catch { /* trop gros */ }
+      } else if (kind === 'undo' && !pre.shape && AV.shape) { AV.shape = null; shapeName = ''; try { localStorage.removeItem(SHAPE_STORE); } catch { /* ignoré */ } }
+    } catch { warn = ' Forme SVG illisible, ignorée.'; }
+    try {
+      if (pre.logo && /^data:image\/(png|jpeg|webp|gif);base64,/.test(pre.logo.data || '')) await setLogo(pre.logo.data, String(pre.logo.name || 'logo').slice(0, 80), true);
+      else if (kind === 'undo' && !pre.logo && AV.logo) clearLogo();
+    } catch { warn += ' Logo illisible, ignoré.'; }
+    A.reset(); fmtNote = ''; fmtWarn = false;
+    persist(); syncUI();
+    if (kind === 'undo') { undo = null; presetMsg('Réglages précédents rétablis.'); return; }
+    undo = before;
+    presetMsg(`${msg}${warn}`, true);
+  }
+  function presetMsg(text, canUndo) {
+    const h = $('#presethint');
+    h.textContent = text;
+    if (canUndo && undo) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'undo'; b.textContent = 'Annuler';
+      b.addEventListener('click', () => { if (undo) applyPreset(undo, 'undo'); });
+      h.appendChild(b);
+    }
+  }
+  const userPresets = () => { try { const a = JSON.parse(localStorage.getItem(PRESET_STORE)); return Array.isArray(a) ? a : []; } catch { return []; } };
+  function fillPresets(sel) {
+    const mine = userPresets(), esc = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+    $('#presetsel').innerHTML = '<option value="">Choisir un thème…</option>' +
+      `<optgroup label="Thèmes">${THEMES.map((t, i) => `<option value="t${i}">${esc(t.name)}</option>`).join('')}</optgroup>` +
+      (mine.length ? `<optgroup label="Vos préréglages">${mine.map((m, i) => `<option value="u${i}">${esc(m.name)}</option>`).join('')}</optgroup>` : '');
+    $('#presetsel').value = sel || '';
+    $('#presetdel').classList.toggle('hide', !/^u/.test($('#presetsel').value));
+  }
+  $('#presetsel').addEventListener('change', () => {
+    const v = $('#presetsel').value;
+    $('#presetdel').classList.toggle('hide', !/^u/.test(v));
+    if (v[0] === 't') { const t = THEMES[+v.slice(1)]; applyPreset({ params: t.p }, 'theme', `Thème « ${t.name} » appliqué.`); }
+    else if (v[0] === 'u') { const m = userPresets()[+v.slice(1)]; if (m) { $('#presetname').value = m.name; applyPreset(m, 'preset', `Préréglage « ${m.name} » appliqué.`); } }
+  });
+  $('#presetdel').addEventListener('click', () => {
+    const v = $('#presetsel').value; if (v[0] !== 'u') return;
+    const list = userPresets(), [gone] = list.splice(+v.slice(1), 1);
+    try { localStorage.setItem(PRESET_STORE, JSON.stringify(list)); } catch { /* ignoré */ }
+    fillPresets(); presetMsg(`Préréglage « ${gone.name} » supprimé.`);
+  });
+  function savePreset() {
+    const name = $('#presetname').value.trim().slice(0, 40);
+    if (!name) { presetMsg('Donnez un nom au préréglage.'); $('#presetname').focus(); return; }
+    const list = userPresets(), i = list.findIndex(m => m.name === name), pre = currentPreset(name);
+    if (i >= 0) list[i] = pre; else list.push(pre);
+    let note = '';
+    try { localStorage.setItem(PRESET_STORE, JSON.stringify(list)); }
+    catch {                                     // stockage plein : on retente sans le logo
+      pre.logo = null; note = ' (sans le logo : stockage du navigateur plein)';
+      try { localStorage.setItem(PRESET_STORE, JSON.stringify(list)); } catch { presetMsg('Stockage du navigateur plein : exportez plutôt le préréglage dans un fichier.'); return; }
+    }
+    fillPresets(`u${i >= 0 ? i : list.length - 1}`);
+    presetMsg(`Préréglage « ${name} » ${i >= 0 ? 'mis à jour' : 'enregistré'}${note}.`);
+  }
+  $('#presetsave').addEventListener('click', savePreset);
+  $('#presetname').addEventListener('keydown', e => { if (e.key === 'Enter') savePreset(); });
+  $('#presetexport').addEventListener('click', () => {
+    const name = $('#presetname').value.trim() || P.title || 'reglages';
+    const blob = new Blob([JSON.stringify(currentPreset(name), null, 1)], { type: 'application/json' });
+    saveBlob(blob, `${name.replace(/[^\w\- àâçéèêëîïôûùüÿœ]/gi, '').trim() || 'reglages'}.visualiseur.json`);
+  });
+  async function importPresetFile(f) {
+    try {
+      const o = JSON.parse(await f.text());
+      if (!o || typeof o.params !== 'object') throw new Error('format inconnu');
+      const name = String(o.name || f.name.replace(/(\.visualiseur)?\.json$/i, '')).slice(0, 40);
+      $('#presetname').value = name;
+      await applyPreset(o, 'preset', `Réglages du fichier « ${name} » appliqués.`);
+      $('#presethint').append(' Cliquez sur Enregistrer pour le garder dans la liste.');
+    } catch (err) { presetMsg(`Fichier de réglages illisible : ${(err && err.message) || err}.`); }
+  }
+  $('#presetfile').addEventListener('change', e => { const f = e.target.files[0]; if (f) importPresetFile(f); e.target.value = ''; });
+
+  // Lien de partage : réglages qui diffèrent des valeurs par défaut, compressés (deflate) dans l'ancre #p=…
+  // Rien n'est envoyé : tout le contenu est dans l'adresse. Les images (forme, logo) n'y sont pas.
+  const b64u = u8 => { let s = ''; for (let i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+  const unb64u = str => { const s = atob(str.replace(/-/g, '+').replace(/_/g, '/')), u8 = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u8[i] = s.charCodeAt(i); return u8; };
+  const pipe = async (u8, T) => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(T)).arrayBuffer());
+  async function shareLink() {
+    const params = {};
+    for (const k of PRESET_KEYS) if (JSON.stringify(P[k]) !== JSON.stringify(DEF[k])) params[k] = P[k];
+    if (P.fmt !== 'custom') delete params.res;
+    const raw = new TextEncoder().encode(JSON.stringify(params));
+    const code = typeof CompressionStream === 'function' ? 'z' + b64u(await pipe(raw, new CompressionStream('deflate-raw'))) : 'j' + b64u(raw);
+    return `${location.href.split('#')[0]}#p=${code}`;
+  }
+  async function readLink() {
+    const m = /^#p=([zj])([\w-]+)$/.exec(location.hash);
+    if (!m) return;
+    history.replaceState(null, '', location.href.split('#')[0]);
+    try {
+      let u8 = unb64u(m[2]);
+      if (m[1] === 'z') u8 = await pipe(u8, new DecompressionStream('deflate-raw'));
+      await applyPreset({ params: JSON.parse(new TextDecoder().decode(u8)) }, 'preset', 'Réglages du lien appliqués.');
+    } catch { presetMsg('Lien de réglages illisible.'); }
+  }
+  addEventListener('hashchange', readLink);
+  $('#presetlink').addEventListener('click', async () => {
+    const url = await shareLink(), out = $('#presetlinkout');
+    out.value = url; out.classList.remove('hide');
+    let copied = false;
+    try { await navigator.clipboard.writeText(url); copied = true; } catch { /* presse-papiers refusé (file://, permissions) */ }
+    if (!copied) { out.focus(); out.select(); }
+    presetMsg((copied ? 'Lien copié. ' : 'Copiez le lien ci-dessus. ') + (AV.shape || AV.logo ? 'Il contient les réglages, mais pas la forme SVG ni le logo : utilisez Exporter pour les joindre.' : 'Il contient tous les réglages, sauf le titre et l\'extrait.'));
+  });
+  fillPresets();
+
   // ---------- Réinitialisation par section ----------
   document.querySelectorAll('.panel > section').forEach(sec => {
     const h = sec.querySelector('h2'); if (!h) return;
-    const b = document.createElement('button');
-    b.type = 'button'; b.className = 'reset'; b.textContent = 'Réinitialiser';
-    b.title = 'Remettre les réglages de cette section par défaut';
+    const b = document.createElement('button'), all = sec.dataset.reset === 'all';
+    b.type = 'button'; b.className = 'reset'; b.textContent = all ? 'Tout réinitialiser' : 'Réinitialiser';
+    b.title = all ? 'Remettre tous les réglages par défaut (le titre, l\'extrait et les images sont conservés)' : 'Remettre les réglages de cette section par défaut';
     h.appendChild(b);
     b.addEventListener('click', () => {
+      if (all) { $('#presetsel').value = ''; $('#presetdel').classList.add('hide'); applyPreset({ params: {} }, 'preset', 'Tous les réglages sont revenus par défaut.'); return; }
       const keys = new Set((sec.dataset.keys || '').split(/\s+/).filter(Boolean));
       sec.querySelectorAll('[data-k]').forEach(el => keys.add(el.dataset.k));
       for (const k of keys) if (k in DEF) P[k] = Array.isArray(DEF[k]) ? DEF[k].slice() : DEF[k];
@@ -564,7 +885,7 @@
     seekTo(r[0]); cutStop = r[1]; play();
   });
 
-  function setAudio(buf, name, isDemo) {
+  function setAudio(buf, name, isDemo, tags = {}) {
     pause(); off = 0;
     const ch = Array.from({ length: buf.numberOfChannels }, (_, i) => buf.getChannelData(i));
     const mono = new Float32Array(buf.length);
@@ -577,11 +898,29 @@
     if (!(+P.cutB - +P.cutA >= MIN_CUT)) { P.cutA = 0; P.cutB = Math.round(Math.min(au.dur, 30) * 10) / 10; }
     syncCut();
     $('#tdur').textContent = fmtT(au.dur);
+    const found = ['title', 'artist', 'picture'].filter(k => tags[k]).map(k => ({ title: 'titre', artist: 'artiste', picture: 'pochette' })[k]);
     $('#track').textContent = isDemo
       ? `Démo intégrée : ${Math.round(au.dur)} s générées dans le navigateur. Importez votre son ou déposez-le sur l'écran.`
-      : `${name} · ${fmtT(au.dur)} · ${au.sr / 1000} kHz · ${buf.numberOfChannels > 1 ? 'stéréo' : 'mono'}`;
-    if (!isDemo && !P.title) { P.title = name.replace(/\.[^.]+$/, ''); syncUI(); }
+      : `${name} · ${fmtT(au.dur)} · ${au.sr / 1000} kHz · ${buf.numberOfChannels > 1 ? 'stéréo' : 'mono'}` +
+        (found.length ? ` · tags lus : ${found.join(', ')}` : '') +
+        (tags.picture && !liveStyles().some(x => COVER_STYLES.includes(x)) ? ' (pochette affichée par les styles Anneau, Cercles, Fractales, Psyché, Blob et Particules)' : '');
+    if (!isDemo) {
+      // Titre et artiste repris des tags (ou du nom du fichier), sauf s'ils ont été saisis à la main.
+      const ti = tags.title || name.replace(/\.[^.]+$/, ''), ar = tags.artist || '';
+      if (!P.title || P.title === P.autoTitle) P.title = ti;
+      if (!P.sub || P.sub === P.autoSub) P.sub = ar;
+      P.autoTitle = ti; P.autoSub = ar;
+      persist();
+      // Pochette intégrée : devient l'image centrale, sauf si l'utilisateur en a choisi une.
+      if (tags.picture && (!AV.cover || coverAuto)) {
+        setCover(new Blob([tags.picture.data], { type: tags.picture.mime }), `Pochette de ${name}`, true, true).catch(() => {});
+      } else if (!tags.picture && coverAuto) clearCover();
+    }
     cutsKey = ''; AV.seqCuts = null;
+    // Tempo et grille des temps, calculés après l'affichage (quelques centaines de ms pour un long morceau)
+    AV.tempo = null;
+    const forAu = au;
+    setTimeout(() => { if (au !== forAu) return; try { AV.tempo = AV.detectTempo(au.mono, au.sr); } catch { AV.tempo = null; } A.reset(); if (booted) syncUI(); }, 50);
     if (booted) syncUI();
     $('#result').classList.add('hide');
   }
@@ -590,8 +929,10 @@
     if (!f) return;
     $('#track').textContent = `Décodage de ${f.name}…`;
     try {
-      const buf = await getCtx().decodeAudioData(await f.arrayBuffer());
-      setAudio(buf, f.name, false);
+      const data = await f.arrayBuffer();
+      const tags = AV.readTags ? AV.readTags(data) : {};      // avant le décodage, qui détache le tampon
+      const buf = await getCtx().decodeAudioData(data);
+      setAudio(buf, f.name, false, tags);
     } catch {
       $('#track').textContent = `Impossible de lire ${f.name}. Formats conseillés : MP3, WAV, OGG, FLAC.`;
     }
@@ -648,7 +989,7 @@
   });
   ['dragenter', 'dragover'].forEach(t => addEventListener(t, e => { e.preventDefault(); document.body.classList.add('dragging'); }));
   ['dragleave', 'drop'].forEach(t => addEventListener(t, e => { e.preventDefault(); if (t === 'drop' || !e.relatedTarget) document.body.classList.remove('dragging'); }));
-  addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f && /\.(lrc|srt|vtt)$/i.test(f.name)) loadLyrics(f); else if (f && (f.type === 'image/svg+xml' || /\.svg$/i.test(f.name))) loadSvg(f); else if (f && f.type.startsWith('image/')) { $('#bgfile').files = e.dataTransfer.files; $('#bgfile').dispatchEvent(new Event('change')); } else loadFile(f); });
+  addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f && /\.json$/i.test(f.name)) importPresetFile(f); else if (f && /\.(lrc|srt|vtt)$/i.test(f.name)) loadLyrics(f); else if (f && (f.type === 'image/svg+xml' || /\.svg$/i.test(f.name))) loadSvg(f); else if (f && isVideo(f)) loadBgVideo(f); else if (f && f.type.startsWith('image/')) { $('#bgfile').files = e.dataTransfer.files; $('#bgfile').dispatchEvent(new Event('change')); } else loadFile(f); });
 
   // Démo synthétisée : grosse caisse, charleston, basse, nappes et arpège (16 s)
   async function demo() {
@@ -714,6 +1055,7 @@
       if (playing && cutStop !== null && t >= cutStop) { pause(); off = t; }   // fin de l'écoute de l'extrait
       if (playing && t >= au.dur) { pause(); off = au.dur; t = au.dur; }
       A.step(au, t, playing ? dt : 1 / 60, playing);
+      syncBgVideo(t, P.bgMode === 'video');
       // En mode extrait, la barre de progression suit l'extrait, comme dans la vidéo exportée.
       const r = P.range === 'cut' ? cutRange() : null;
       const ropt = { transparent: P.codec === 'vp9a' };
@@ -799,27 +1141,31 @@
       status(e && e.message === 'cancel' ? 'Export annulé.' : `Échec de l'export : ${(e && e.message) || e}`, !(e && e.message === 'cancel'));
     } finally {
       exporting = false; $('#prog').classList.add('hide'); syncCut();
+      if (!playing) bgVideoEl.pause();
     }
   });
   $('#cancel').addEventListener('click', () => { cancelled = true; });
 
-  $('#save').addEventListener('click', async () => {
-    if (!lastBlob) return;
+  $('#save').addEventListener('click', () => { if (lastBlob) saveBlob(lastBlob, lastName, outURL); });
+  async function saveBlob(blob, name, url) {
     const dl = await downloadsP;
     if (dl) {
-      try { await dl.save({ filename: lastName, data: lastBlob }); status('Fichier enregistré.'); }
+      try { await dl.save({ filename: name, data: blob }); status('Fichier enregistré.'); }
       catch (e) {
         const code = e && e.code;
         status(code === 'declined' ? 'Enregistrement annulé.' : code === 'rate_limited' ? 'Une demande est déjà ouverte, réessayez dans un instant.' : `Enregistrement impossible ici (${code || e}). Faites un clic droit sur la vidéo puis « Enregistrer la vidéo sous ».`, code !== 'declined');
       }
       return;
     }
-    const a = document.createElement('a'); a.href = outURL; a.download = lastName;
+    const href = url || URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = href; a.download = name;
     document.body.appendChild(a); a.click(); a.remove();
-  });
+    if (!url) setTimeout(() => URL.revokeObjectURL(href), 10000);
+  }
 
   // ---------- Démarrage ----------
   booted = true; syncUI(); playIcon();
+  readLink();
   requestAnimationFrame(loop);
   demo().catch(() => { $('#track').textContent = 'Importez un fichier audio pour commencer.'; });
   AV.debug = { get au() { return au; }, loadFile, play, pause, loadSvg, A };

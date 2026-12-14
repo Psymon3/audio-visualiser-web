@@ -213,11 +213,30 @@ window.AV = window.AV || {};
   // LRC : « [01:23.45] texte » (plusieurs balises par ligne acceptées, mots minutés <00:01.00> ignorés).
   // SRT / VTT : blocs « 00:01:23,450 --> 00:01:25,000 » suivis du texte.
   // Renvoie une liste triée [{ a, b, text }] en secondes.
+  // Paroles minutées. Renvoie [{ a, b, text, w }] : début et fin de la ligne (s), texte, et pour le karaoké
+  // w = [{ t, s }] (instant absolu de chaque mot ou syllabe, et son texte) quand le fichier le précise :
+  // LRC « enrichi » (<mm:ss.xx> devant chaque mot) ou WebVTT (<hh:mm:ss.mmm> dans le texte). we : fin du dernier mot.
   AV.parseLyrics = (text) => {
-    const out = [], src = String(text).replace(/^\uFEFF/, '').replace(/\r/g, '');
+    const out = [], src = String(text).replace(/^﻿/, '').replace(/\r/g, '');
     const ts = str => {
       const m = str.trim().match(/^(?:(\d+):)?(\d+):(\d+(?:[.,]\d+)?)$/);
       return m ? (+(m[1] || 0)) * 3600 + +m[2] * 60 + +m[3].replace(',', '.') : NaN;
+    };
+    // Découpe un texte contenant des repères <temps> en mots minutés (temps relatifs à base).
+    const words = (txt, base, leadT) => {
+      const parts = txt.split(/<((?:\d+:)?\d+:\d+(?:[.,]\d+)?)>/);
+      if (parts.length < 3) return null;
+      const w = [];
+      let we = NaN;
+      for (let i = 1; i < parts.length; i += 2) {
+        const t = ts(parts[i]) - base, s = parts[i + 1].replace(/<[^>]*>/g, '');
+        if (!Number.isFinite(t)) continue;
+        if (s.trim()) w.push({ t, s }); else if (i + 2 >= parts.length) we = t;   // repère final : fin du chant
+        else if (w.length) w[w.length - 1].s += s;
+      }
+      const lead = parts[0].replace(/<[^>]*>/g, '');
+      if (lead.trim() && w.length) w.unshift({ t: leadT, s: lead });   // texte avant le premier repère : début de ligne
+      return w.length ? { w, we } : null;
     };
     if (/-->/.test(src)) {
       for (const block of src.split(/\n{2,}/)) {
@@ -227,8 +246,10 @@ window.AV = window.AV || {};
         const [l, r] = lines[k].split('-->');
         const a = ts(l), b = ts(r.trim().split(/\s+/)[0]);
         if (!Number.isFinite(a) || !Number.isFinite(b)) continue;
-        const txt = lines.slice(k + 1).join(' ').replace(/<[^>]*>/g, '').replace(/\{[^}]*\}/g, '').trim();
-        out.push({ a, b, text: txt });
+        const raw = lines.slice(k + 1).join(' ').replace(/\{[^}]*\}/g, '');
+        const wd = words(raw, 0, a);
+        const txt = raw.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+        out.push(wd ? { a, b, text: txt, w: wd.w, we: Number.isFinite(wd.we) ? wd.we : NaN } : { a, b, text: txt });
       }
     } else {
       let offset = 0;
@@ -237,13 +258,21 @@ window.AV = window.AV || {};
       for (const line of src.split('\n')) {
         const tags = [...line.matchAll(/\[(\d+:\d+(?:[.,]\d+)?)\]/g)];
         if (!tags.length) continue;
-        const txt = line.replace(/\[[^\]]*\]/g, '').replace(/<\d+:\d+(?:[.,]\d+)?>/g, '').trim();
-        for (const m of tags) { const a = ts(m[1]); if (Number.isFinite(a)) out.push({ a: Math.max(0, a - offset), b: NaN, text: txt }); }
+        const body = line.replace(/\[[^\]]*\]/g, '');
+        const txt = body.replace(/<\d+:\d+(?:[.,]\d+)?>/g, '').replace(/\s+/g, ' ').trim();
+        const first = ts(tags[0][1]), wd = words(body, first, 0);   // mots relatifs à la 1re occurrence (refrains répétés)
+        for (const m of tags) {
+          const a = ts(m[1]); if (!Number.isFinite(a)) continue;
+          const a0 = Math.max(0, a - offset), L = { a: a0, b: NaN, text: txt };
+          if (wd) { L.w = wd.w.map(x => ({ t: a0 + x.t, s: x.s })); L.we = Number.isFinite(wd.we) ? a0 + wd.we : NaN; }
+          out.push(L);
+        }
       }
       out.sort((x, y) => x.a - y.a);
       for (let i = 0; i < out.length; i++) {
         const nx = out[i + 1];
         out[i].b = Math.min(nx ? nx.a : out[i].a + 6, out[i].a + 8);
+        if (out[i].w && Number.isFinite(out[i].we)) out[i].b = Math.max(out[i].b, Math.min(out[i].we + 0.4, nx ? nx.a : Infinity));
       }
     }
     out.sort((x, y) => x.a - y.a);

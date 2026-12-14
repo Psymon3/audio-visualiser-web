@@ -64,7 +64,7 @@ window.AV = window.AV || {};
       this.shapeW = 0; this.shapeLin = 0; this.shapeT = 0; this.shapeIdle = 1e9; this.bassAvg = 0;
       // Temps forts : énergie brute des basses, moyenne et écart type glissants (~1 s)
       this.lowE = 0; this.lowMean = 0; this.lowVar = 0; this.sinceBeat = 1e9;
-      this.beat = 0; this.onset = false; this.beats = 0; this.dt = 1 / 60;
+      this.beat = 0; this.onset = false; this.beats = 0; this.dt = 1 / 60; this.lastT = NaN;
       this.long = []; this.longAcc = 0;
     }
 
@@ -83,6 +83,18 @@ window.AV = window.AV || {};
         this.onset = true; this.beats++; this.sinceBeat = 0;
         this.beat = 1;
       } else this.beat *= Math.exp(-dt / 0.16);
+    }
+
+    // Variante « grille du tempo » : les temps forts tombent sur la grille calculée sur tout le morceau
+    // (AV.tempo). L'enveloppe ne dépend que de t, donc l'aperçu et l'export sont identiques.
+    gridStep(t, adv) {
+      const P = AV.P, g = P.beatSrc === 'tempo' && AV.tempoGrid ? AV.tempoGrid(AV.tempo, +P.beatDiv || 1) : null;
+      if (!g || !g.length) return;
+      let lo = 0, hi = g.length - 1, k = -1;
+      while (lo <= hi) { const m = (lo + hi) >> 1; if (g[m] <= t) { k = m; lo = m + 1; } else hi = m - 1; }
+      this.beat = k >= 0 ? Math.exp(-(t - g[k]) / 0.16) : 0;
+      this.onset = !!adv && k >= 0 && g[k] > this.lastT && g[k] <= t;
+      this.lastT = t;
     }
 
     // Poids de la forme SVG : 0 = cercle, 1 = forme importée.
@@ -135,6 +147,7 @@ window.AV = window.AV || {};
       this.bass = nb ? sb / nb : 0; this.mid = nm ? sm / nm : 0; this.high = nh ? sh / nh : 0;
       this.level = sa / this.n;
       this.beatStep(nb ? eb / nb : 0, dt, adv);
+      this.gridStep(t, adv);
       this.shapeStep(t, dt, adv);
 
       if (adv) {

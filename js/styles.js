@@ -502,10 +502,12 @@ window.AV = window.AV || {};
 
   // Image de fond « cover », avec mouvement lent façon Ken Burns (zoom et panoramique
   // calculés depuis t, donc identiques en prévisualisation et à l'export) et pulsation sur les basses.
-  function drawBg(c, img, W, H, t, A) {
+  // iw, ih : taille de l'image (une vidéo ou une VideoFrame n'ont pas de width/height).
+  function drawBg(c, img, W, H, t, A, iw = img.width, ih = img.height) {
     const P = AV.P, m = +P.bgMotion || 0;
+    if (!iw || !ih) return;
     const z = 1 + m * (0.08 + 0.04 * Math.sin(t * 0.07)) + m * 0.05 * A.bass * P.react + m * 0.03 * A.beat;
-    const s = Math.max(W / img.width, H / img.height) * z, w = img.width * s, h = img.height * s;
+    const s = Math.max(W / iw, H / ih) * z, w = iw * s, h = ih * s;
     const px = (w - W) / 2 * Math.sin(t * 0.045) * 0.9, py = (h - H) / 2 * Math.cos(t * 0.06) * 0.9;
     c.drawImage(img, (W - w) / 2 + px * (m > 0 ? 1 : 0), (H - h) / 2 + py * (m > 0 ? 1 : 0), w, h);
   }
@@ -560,6 +562,63 @@ window.AV = window.AV || {};
     return [a];
   }
 
+  // Mots minutés d'une ligne : ceux du fichier, sinon une estimation d'après la longueur des mots
+  // (le chant occupe au plus 85 % de la ligne, à environ 0,11 s par lettre).
+  function lineWords(L) {
+    if (L.w && L.w.length) {
+      const end = Number.isFinite(L.we) ? L.we : Math.min(L.b, L.w[L.w.length - 1].t + Math.max(0.35, L.w[L.w.length - 1].s.trim().length * 0.11));
+      return { w: L.w, end };
+    }
+    if (L._est) return L._est;
+    const parts = L.text.match(/\S+\s*/g) || [L.text], chars = parts.reduce((n, p) => n + p.trim().length + 1, 0);
+    const span = Math.min(0.85 * (L.b - L.a), chars * 0.11 + 0.6);
+    let t = L.a;
+    const w = parts.map(p => { const o = { t, s: p }; t += span * (p.trim().length + 1) / chars; return o; });
+    return (L._est = { w, end: L.a + span });
+  }
+  // Karaoké : la ligne s'affiche en retrait, la partie chantée se remplit mot à mot (balayage continu
+  // dans chaque mot) avec la couleur 1. Renvoie l'espace occupé sous le centre de la ligne.
+  function karaoke(ctx, W, u, L, tt, y0, size, lh, m, ink, light, fa) {
+    const P = AV.P, { w, end } = lineWords(L), maxW = W - 2 * m;
+    // Rangées : les mots passent à la ligne suivante quand la largeur est dépassée.
+    const rows = [[]];
+    let cur = 0;
+    for (const x of w) {
+      const wd = ctx.measureText(x.s).width, row = rows[rows.length - 1];
+      if (row.length && cur + ctx.measureText(x.s.trimEnd()).width > maxW && rows.length < 3) { rows.push([]); cur = 0; }
+      rows[rows.length - 1].push(x); cur += wd;
+    }
+    const top = y0 - (rows.length - 1) * lh / 2, hi = P.c1;
+    ctx.save();
+    ctx.textAlign = 'left';
+    rows.forEach((row, j) => {
+      const str = row.map(x => x.s).join('').trimEnd(), rw = ctx.measureText(str).width, k = Math.min(1, maxW / Math.max(1, rw));
+      const x0 = W / 2 - rw * k / 2, y = top + j * lh;
+      // Position du balayage dans la rangée
+      let wipe = 0, pre = '';
+      for (let q = 0; q < row.length; q++) {
+        const x = row[q], gi = w.indexOf(x), t1 = gi + 1 < w.length ? w[gi + 1].t : end;
+        const a = ctx.measureText(pre).width, b = ctx.measureText((pre + x.s).trimEnd()).width;
+        pre += x.s;
+        if (tt >= t1) { wipe = b; continue; }
+        if (tt > x.t) { const f = Math.min(1, (tt - x.t) / Math.max(0.05, t1 - x.t)); wipe = a + (b - a) * f; }
+        break;
+      }
+      ctx.save();
+      ctx.translate(x0, y); ctx.scale(k, 1);
+      ctx.globalAlpha = fa * 0.42; ctx.fillStyle = ink; ctx.fillText(str, 0, 0);
+      if (wipe > 0) {
+        ctx.beginPath(); ctx.rect(-4 * u, -size, wipe + 4 * u, size * 2); ctx.clip();
+        ctx.globalAlpha = fa; ctx.fillStyle = hi;
+        if (!light) { ctx.shadowColor = hi; ctx.shadowBlur = 18 * u; }
+        ctx.fillText(str, 0, 0);
+      }
+      ctx.restore();
+    });
+    ctx.restore();
+    return (rows.length - 1) * lh / 2 + size * 1.2;
+  }
+
   function drawLyrics(ctx, W, H, u, t, ink, light, story) {
     const L = AV.lyrics, P = AV.P;
     if (!L || !L.length || P.lyrPos === 'none') return;
@@ -576,11 +635,15 @@ window.AV = window.AV || {};
     if (cur && cur.text) {
       const fa = Math.min(1, (tt - cur.a) / 0.18, (cur.b - tt) / 0.18);
       ctx.font = `700 ${size}px ${FONT()}`;
-      const lines = wrap(ctx, cur.text, W - 2 * m);
-      const lh = size * 1.18, top = y0 - (lines.length - 1) * lh / 2;
-      ctx.globalAlpha = Math.max(0, fa); ctx.fillStyle = ink;
-      lines.forEach((ln, j) => ctx.fillText(ln, W / 2, top + j * lh, W - 2 * m));
-      below = (lines.length - 1) * lh / 2 + size * 1.2;
+      const lh = size * 1.18;
+      if (P.lyrMode === 'karaoke') below = karaoke(ctx, W, u, cur, tt, y0, size, lh, m, ink, light, Math.max(0, fa));
+      else {
+        const lines = wrap(ctx, cur.text, W - 2 * m);
+        const top = y0 - (lines.length - 1) * lh / 2;
+        ctx.globalAlpha = Math.max(0, fa); ctx.fillStyle = ink;
+        lines.forEach((ln, j) => ctx.fillText(ln, W / 2, top + j * lh, W - 2 * m));
+        below = (lines.length - 1) * lh / 2 + size * 1.2;
+      }
     }
     const nx = L[i + 1];
     if (nx && nx.text && nx.a - tt < 6) {
@@ -591,26 +654,129 @@ window.AV = window.AV || {};
     ctx.restore();
   }
 
-  function drawText(ctx, W, H, u, A, t, dur, from, ink, light, story) {
-    const P = AV.P, m = 64 * u;
-    // Story : le bas (~20 %) et le haut (~12 %) sont couverts par l'interface des réseaux.
-    let yb = story ? H * 0.78 : H - m;
-    if (P.progress && dur > 0) {
-      ctx.fillStyle = rgba(ink, 0.18); ctx.fillRect(m, yb, W - 2 * m, 4 * u);
-      ctx.fillStyle = P.c1; ctx.fillRect(m, yb, (W - 2 * m) * Math.min(1, Math.max(0, (t - from) / dur)), 4 * u);
-      yb -= 28 * u;
+  // ---------- Progression : barre, onde du morceau, minuteur ----------
+  const clock = s => {
+    s = Math.max(0, Math.floor(s + 1e-6));
+    const h = Math.floor(s / 3600), mn = Math.floor(s / 60) % 60, x = String(s % 60).padStart(2, '0');
+    return h ? `${h}:${String(mn).padStart(2, '0')}:${x}` : `${mn}:${x}`;
+  };
+  // Texte à chiffres de chasse fixe : le minuteur ne tremble pas d'une seconde à l'autre.
+  function tabW(c, s) { const dw = c.measureText('0').width; let w = 0; for (const ch of s) w += /\d/.test(ch) ? dw : c.measureText(ch).width; return w; }
+  function tabText(c, s, x, y, align) {
+    const dw = c.measureText('0').width, tot = tabW(c, s);
+    let px = align === 'right' ? x - tot : align === 'center' ? x - tot / 2 : x;
+    c.textAlign = 'center';
+    for (const ch of s) { const w = /\d/.test(ch) ? dw : c.measureText(ch).width; c.fillText(ch, px + w / 2, y); px += w; }
+  }
+  // Enveloppe du morceau (ou de l'extrait) en n colonnes, normalisée, mise en cache.
+  function waveCols(surf, au, a, len, n) {
+    const key = `${au.mono.length}|${a}|${len}|${n}`;
+    if (surf.wave && surf.wave.key === key) return surf.wave.v;
+    const d = au.mono, s0 = Math.floor(a * au.sr), span = len * au.sr / n, v = new Float32Array(n);
+    let mx = 1e-6;
+    for (let i = 0; i < n; i++) {
+      const b0 = s0 + Math.floor(i * span), b1 = Math.min(d.length, s0 + Math.floor((i + 1) * span)), st = Math.max(1, Math.floor((b1 - b0) / 1500));
+      let q = 0, k = 0;
+      for (let j = b0; j < b1; j += st) { q += d[j] * d[j]; k++; }
+      v[i] = k ? Math.sqrt(q / k) : 0; if (v[i] > mx) mx = v[i];
     }
-    const pos = P.textPos || 'bl';
-    if (pos === 'none' || !(P.title || P.sub)) return;
-    const col = P.textColor && P.textColor !== 'auto' ? P[P.textColor] : ink;
+    for (let i = 0; i < n; i++) v[i] = Math.sqrt(v[i] / mx);
+    surf.wave = { key, v };
+    return v;
+  }
+  // Dessine la ligne de progression contre le bord « edge » (bas ou haut) ; renvoie { top, bottom }.
+  function drawProgress(ctx, W, H, u, t, dur, from, au, ink, light, edge, atTop, align, surf) {
+    const P = AV.P, bar = P.progBar || 'none', tm = P.progTime || 'none';
+    if ((bar === 'none' && tm === 'none') || !(dur > 0)) return null;
+    const song = P.progRef === 'song' && au && P.range === 'cut';
+    const a = song ? 0 : from, len = song ? au.dur || au.mono.length / au.sr : dur;   // (pas de .dur dans le Worker)
+    const pos = Math.min(len, Math.max(0, t - a)), fr = len > 0 ? pos / len : 0;
+    const k = +P.progSize || 1, m = 64 * u, fs = 26 * u * k;
+    const rowH = bar === 'wave' ? 46 * u * k : bar === 'line' && tm === 'none' ? 6 * u * k : fs * 1.1;
+    const top = atTop ? edge : edge - rowH, yc = top + rowH / 2;
+    const L = clock(pos), tot = clock(len), R = tm === 'both' ? tot : tm === 'remain' ? '-' + clock(Math.floor(len) - Math.floor(pos)) : '';
+    ctx.save();
+    ctx.font = `600 ${fs}px ${FONT()}`; ctx.textBaseline = 'middle';
+    if (!light) { ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 10 * u; }
+    ctx.fillStyle = rgba(ink, 0.88);
+    if (bar === 'none') {
+      const s = tm === 'both' ? `${L} / ${R}` : tm === 'remain' ? R : L;
+      tabText(ctx, s, align === 'center' ? W / 2 : align === 'right' ? W - m : m, yc, align);
+      ctx.restore();
+      return { top, bottom: top + rowH };
+    }
+    let x0 = m, x1 = W - m;
+    if (tm !== 'none') {
+      const wl = tabW(ctx, (tm === 'remain' ? '-' : '') + tot.replace(/\d/g, '0')), gap = 18 * u * k;
+      tabText(ctx, L, x0, yc, 'left'); x0 += wl + gap;
+      if (R) { tabText(ctx, R, x1, yc, 'right'); x1 -= wl + gap; }
+    }
+    ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
+    const bw = Math.max(1, x1 - x0), px = x0 + bw * fr;
+    if (bar === 'wave') {
+      const step = 7 * u * k, n = Math.max(8, Math.floor(bw / step)), v = waveCols(surf, au, a, len, n), cw = Math.max(1, step * 0.58);
+      for (let i = 0; i < n; i++) {
+        const x = x0 + (i + 0.5) * bw / n, hh = Math.max(2 * u, v[i] * rowH);
+        ctx.fillStyle = x <= px ? P.c1 : rgba(ink, 0.22);
+        ctx.beginPath(); rr(ctx, x - cw / 2, yc - hh / 2, cw, hh, cw / 2); ctx.fill();
+      }
+    } else {
+      const hb = 5 * u * k;
+      ctx.fillStyle = rgba(ink, 0.2); ctx.beginPath(); rr(ctx, x0, yc - hb / 2, bw, hb, hb / 2); ctx.fill();
+      ctx.fillStyle = P.c1; ctx.beginPath(); rr(ctx, x0, yc - hb / 2, Math.max(hb, px - x0), hb, hb / 2); ctx.fill();
+      if (tm !== 'none') { ctx.beginPath(); ctx.arc(px, yc, hb * 1.5, 0, TAU); ctx.fill(); }
+    }
+    ctx.restore();
+    return { top, bottom: top + rowH };
+  }
+
+  // ---------- Logo / filigrane dans un coin ----------
+  function logoBox(W, H, u, story) {
+    const img = AV.logo, P = AV.P, pos = P.logoPos || 'tr';
+    if (!img || pos === 'none') return null;
+    const box = Math.min(W, H) * (+P.logoSize || 0.12), sc = box / Math.max(img.width, img.height);
+    const w = img.width * sc, h = img.height * sc, m = 48 * u;
+    const x = pos[1] === 'l' ? m : W - m - w;
+    const y = pos[0] === 't' ? (story ? H * 0.12 : m) : (story ? H * 0.8 : H - m) - h;
+    return { x, y, w, h, pos };
+  }
+  function drawLogo(ctx, W, H, u, story) {
+    const b = logoBox(W, H, u, story);
+    if (!b) return;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, Math.max(0, +AV.P.logoOpacity || 0));
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(AV.logo, b.x, b.y, b.w, b.h);
+    ctx.restore();
+  }
+
+  // Titre, sous-titre et progression. Les éléments d'un même bord s'empilent : le logo dans le coin,
+  // puis la progression, puis le titre ; en Story, le haut (~12 %) et le bas (~20 %) sont laissés libres.
+  function drawText(ctx, W, H, u, A, au, t, dur, from, ink, light, story, surf) {
+    const P = AV.P, m = 64 * u;
+    const pos = P.textPos || 'bl', hasText = pos !== 'none' && !!(P.title || P.sub);
     const h = pos[1] === 'c' ? 'center' : pos[1] === 'r' ? 'right' : 'left';
+    let yb = story ? H * 0.78 : H - m, yt = story ? H * 0.14 : m;
+    const lg = logoBox(W, H, u, story), lside = lg && (lg.pos[1] === 'l' ? 'left' : 'right');
+    const lgB = lg && lg.pos[0] === 'b' ? lg : null, lgT = lg && lg.pos[0] === 't' ? lg : null;
+    const atTop = P.progPos === 'top';
+    const pal = hasText && (pos[0] === 't') === atTop && pos[0] !== 'c' ? h : 'left';
+    const edge = atTop ? (lgT ? lgT.y + lgT.h + 20 * u : (story ? H * 0.12 : m)) : (lgB ? lgB.y - 20 * u : yb);
+    const pr = drawProgress(ctx, W, H, u, t, dur, from, au, ink, light, edge, atTop, pal, surf);
+    if (pr) { if (atTop) yt = pr.bottom + 28 * u; else yb = pr.top - 26 * u; }
+    if (!hasText) return;
+    // Titre du même côté que le logo : il passe au-dessus (en bas) ou en dessous (en haut) du logo.
+    const over = lg && (h === 'center' || h === lside);
+    if (over && lgB && pos[0] === 'b') yb = Math.min(yb, lgB.y - 24 * u);
+    if (over && lgT && pos[0] === 't') yt = Math.max(yt, lgT.y + lgT.h + 24 * u);
+    const col = P.textColor && P.textColor !== 'auto' ? P[P.textColor] : ink;
     const x = h === 'center' ? W / 2 : h === 'right' ? W - m : m;
     const ts = 56 * u, ss = 30 * u, gap = 14 * u;
     const blockH = (P.title ? ts : 0) + (P.sub ? ss + (P.title ? gap : 0) : 0);
     // y : ligne de base du titre
     let yTitle;
     if (pos[0] === 'b') yTitle = yb - (P.sub ? ss + gap : 0);
-    else if (pos[0] === 't') yTitle = (story ? H * 0.14 : m) + ts * 0.9;
+    else if (pos[0] === 't') yTitle = yt + ts * 0.9;
     else yTitle = H / 2 - blockH / 2 + ts * 0.9;
     const react = +P.textReact || 0, sc = 1 + 0.08 * A.beat * react + 0.03 * A.bass * react;
     ctx.save();
@@ -646,9 +812,13 @@ window.AV = window.AV || {};
     if (clear) ctx.clearRect(0, 0, W, H);
     else {
       ctx.fillStyle = P.bg; ctx.fillRect(0, 0, W, H);
+      const bgv = opt.bgVideo || AV.bgVideo, dim = P.bgDim === undefined ? 0.55 : +P.bgDim;
       if (P.bgMode === 'image' && AV.bgImage) {
         drawBg(ctx, AV.bgImage, W, H, t, A);
-        ctx.fillStyle = rgba(P.bg, 0.55); ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = rgba(P.bg, dim); ctx.fillRect(0, 0, W, H);
+      } else if (P.bgMode === 'video' && bgv && bgv.frame) {
+        drawBg(ctx, bgv.frame, W, H, t, A, bgv.w, bgv.h);
+        ctx.fillStyle = rgba(P.bg, dim); ctx.fillRect(0, 0, W, H);
       } else if (P.bgMode === 'grad') {
         const g = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.max(W, H) * 0.7);
         g.addColorStop(0, rgba(P.c1, 0.08 + 0.22 * A.bass * P.react)); g.addColorStop(1, rgba(P.c1, 0));
@@ -751,8 +921,9 @@ window.AV = window.AV || {};
     }
 
     const ink = light ? '#111111' : '#ffffff', story = P.fmt === 'story';
+    drawLogo(ctx, W, H, u, story);
     drawLyrics(ctx, W, H, u, t, ink, light, story);
-    drawText(ctx, W, H, u, A, t, dur, from, ink, light, story);
+    drawText(ctx, W, H, u, A, au, t, dur, from, ink, light, story, surf);
 
     const f = AV.fadeAt(t, from, dur);
     if (f < 1) {
