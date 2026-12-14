@@ -18,25 +18,44 @@
     ['lignes', 'Lignes', '<path d="M2 20h20M3 15c4 0 5-5 9-5s5 5 9 5M5 10c3 0 4-4 7-4s4 4 7 4" fill="none" stroke="currentColor" stroke-width="2"/>'],
     ['fractales', 'Fractales', '<path d="M12 22V13M12 13l-5-5M12 13l5-5M7 8 4 7M7 8l-1-4M17 8l3-1M17 8l1-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'],
     ['psyche', 'Psyché', '<circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2c3 4 3 6 0 7-3-1-3-3 0-7zM12 22c-3-4-3-6 0-7 3 1 3 3 0 7zM2 12c4-3 6-3 7 0-1 3-3 3-7 0zM22 12c-4 3-6 3-7 0 1-3 3-3 7 0z" fill="none" stroke="currentColor" stroke-width="1.6"/>'],
+    ['spectro', 'Spectro', '<rect x="2" y="4" width="20" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 16h3M9 13h3M13 9h3M17 12h2M5 12h2M9 9h2M13 15h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'],
+    ['lissajous', 'Lissajous', '<path d="M12 3c5 0 8 4 4 9s-9 9-11 6 3-9 7-12 8-3 7 1-6 10-9 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>'],
+    ['blob', 'Blob', '<path d="M12 3c3 0 4 2 6 3s3 4 2 7-2 5-5 6-6 1-8-1-4-5-3-8 3-4 4-5 2-2 4-2z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3"/>'],
+    ['flux', 'Particules', '<path d="M3 8c4-3 7 3 11 0s5-2 7-1M3 14c4-3 7 3 11 0s5-2 7-1" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="2 3"/><circle cx="6" cy="19" r="1.3"/><circle cx="18" cy="4" r="1.3"/>'],
   ];
   // clé, libellé, min, max, pas, défaut
   const SLIDERS = [
     ['sens', 'Sensibilité', 0.3, 3, 0.05, 1.2],
     ['smooth', 'Lissage', 0, 0.95, 0.01, 0.6],
     ['react', 'Réaction aux basses', 0, 2, 0.05, 1],
-    ['count', 'Densité (barres, rayons)', 16, 192, 4, 72],
+    ['count', 'Densité', 16, 192, 4, 72],
     ['thick', 'Épaisseur', 0.5, 4, 0.1, 1.5],
     ['glow', 'Lueur', 0, 2, 0.05, 0.7],
     ['spin', 'Rotation', -1, 1, 0.05, 0.15],
-    ['sym', 'Branches (fractales, psyché)', 3, 12, 1, 6],
+    ['sym', 'Branches', 3, 12, 1, 6],
   ];
+  const BG_SLIDERS = [['bgMotion', 'Mouvement de l\'image de fond', 0, 1, 0.05, 0.5]];
+  const COVER_SLIDERS = [['coverSize', 'Taille de l\'image', 0.5, 1.6, 0.05, 1]];
+  const FX_SLIDERS = [
+    ['fxShake', 'Secousse', 0, 1, 0.05, 0],
+    ['fxZoom', 'Zoom pulsé', 0, 1, 0.05, 0],
+    ['fxFlash', 'Éclair', 0, 1, 0.05, 0],
+    ['fxChroma', 'Aberration chromatique', 0, 1, 0.05, 0],
+    ['fxGrain', 'Grain', 0, 1, 0.05, 0],
+    ['fxVignette', 'Vignette', 0, 1, 0.05, 0],
+    ['fxScan', 'Lignes de balayage', 0, 1, 0.05, 0],
+  ];
+  const TEXT_SLIDERS = [['textReact', 'Réaction du texte au son', 0, 1, 0.05, 0]];
+  const LYR_SLIDERS = [['lyrSize', 'Taille des paroles', 0.5, 2, 0.05, 1], ['lyrOffset', 'Décalage des paroles', -5, 5, 0.1, 0]];
+  const EXPORT_SLIDERS = [['fadeIn', 'Fondu d\'entrée', 0, 5, 0.1, 0], ['fadeOut', 'Fondu de sortie', 0, 5, 0.1, 0]];
+  const ALL_SLIDERS = SLIDERS.concat(BG_SLIDERS, COVER_SLIDERS, FX_SLIDERS, TEXT_SLIDERS, LYR_SLIDERS, EXPORT_SLIDERS);
   const SHAPE_SLIDERS = [
     ['shapeEvery', 'Intervalle entre deux retours', 2, 30, 0.5, 8],
     ['shapeHold', 'Durée sur la forme', 0.5, 10, 0.1, 2.5],
     ['shapeTrans', 'Durée de la transition', 0.2, 3, 0.1, 0.8],
     ['shapeSize', 'Taille de la forme', 0.5, 1.6, 0.05, 1],
   ];
-  const SECONDS = ['shapeEvery', 'shapeHold', 'shapeTrans'];
+  const SECONDS = ['shapeEvery', 'shapeHold', 'shapeTrans', 'fadeIn', 'fadeOut', 'lyrOffset'];
   // Formats d'image : clé, libellé, rapport largeur:hauteur. La définition fixe le petit côté.
   const FORMATS = [
     ['169', 'Paysage 16:9', 16, 9],
@@ -74,8 +93,10 @@
     mirror: false, title: '', sub: '', textPos: 'bl', progress: true,
     res: '1920x1080', fmt: '169', scale: '1080', fps: '30', q: 'high', range: 'all', cutA: 0, cutB: 30,
     shapeMode: 'cycle', refCols: null, refCombo: 0, refThumb: '',
+    coverShape: 'circle', font: 'Sora', textColor: 'auto', lyrPos: 'bottom',
+    codec: 'avc', mblur: '1', toDisk: false,
   };
-  SLIDERS.concat(SHAPE_SLIDERS).forEach(s => { DEF[s[0]] = s[5]; });
+  ALL_SLIDERS.concat(SHAPE_SLIDERS).forEach(s => { DEF[s[0]] = s[5]; });
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(STORE)) || {}; } catch { /* stockage indisponible */ }
   const P = AV.P = Object.assign({}, DEF, saved);
@@ -88,6 +109,8 @@
   if (/^\d+$/.test(P.range)) { P.cutA = 0; P.cutB = +P.range; P.range = 'cut'; }   // anciens choix 15 / 30 / 60 s
   const persist = () => { try { localStorage.setItem(STORE, JSON.stringify(P)); } catch { /* ignoré */ } };
 
+  const screen = $('#screen');
+  let booted = false;
   // ---------- Construction de l'interface ----------
   $('#styles').innerHTML = STYLES.map(([k, l, ico]) =>
     `<button type="button" data-style="${k}" aria-pressed="false"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${ico}</svg>${l}</button>`).join('');
@@ -101,8 +124,18 @@
     return `<button type="button" data-fmt="${k}" aria-pressed="false"><i style="width:${iw}px;height:${ih}px${rw ? '' : ';border-style:dashed'}"></i>${l}<small></small></button>`;
   }).join('');
   $('#shapesliders').innerHTML = sliderHTML(SHAPE_SLIDERS);
+  $('#bgsliders').innerHTML = sliderHTML(BG_SLIDERS);
+  $('#coversliders').innerHTML = sliderHTML(COVER_SLIDERS);
+  $('#fxsliders').innerHTML = sliderHTML(FX_SLIDERS);
+  $('#textsliders').innerHTML = sliderHTML(TEXT_SLIDERS);
+  $('#lyrsliders').innerHTML = sliderHTML(LYR_SLIDERS);
+  $('#exportsliders').innerHTML = sliderHTML(EXPORT_SLIDERS);
+  $('#fontsel').innerHTML = AV.FONTS.map(f => `<option value="${f}" style="font-family:'${f}'">${f}</option>`).join('');
 
-  const fmtVal = (k, v) => k === 'count' || k === 'sym' ? String(v) : SECONDS.includes(k) ? `${(+v).toFixed(1)} s` : (+v).toFixed(2);
+  const fmtVal = (k, v) => k === 'count' || k === 'sym' ? String(v)
+    : k === 'lyrOffset' ? `${+v > 0 ? '+' : ''}${(+v).toFixed(1)} s`
+    : k === 'fadeIn' || k === 'fadeOut' ? (+v ? `${(+v).toFixed(1)} s` : 'aucun')
+    : SECONDS.includes(k) ? `${(+v).toFixed(1)} s` : (+v).toFixed(2);
   function syncUI() {
     document.querySelectorAll('[data-k]').forEach(el => {
       const k = el.dataset.k;
@@ -125,8 +158,9 @@
       fmtNote = `Rapport ${Math.max(w, h) / d > 32 ? (w >= h ? `${(w / h).toFixed(2).replace('.', ',')}:1` : `1:${(h / w).toFixed(2).replace('.', ',')}`) : `${w / d}:${h / d}`}` + (P.fmt === 'story' ? ', texte remonté hors des zones couvertes par l\'interface (Instagram, TikTok).' : '.');
     }
     $('#fmthint').textContent = fmtNote; $('#fmthint').classList.toggle('warn', fmtWarn);
-    syncMedia(); syncCut();
-    $('#rate').textContent = `${w}×${h}, ${P.fps} img/s, environ ${(AV.bitrateFor(w, h, +P.fps, P.q) / 1e6).toFixed(1)} Mb/s.`;
+    syncMedia(); syncCut(); syncExtras();
+    $('#rate').textContent = `${w}×${h}, ${P.fps} img/s, environ ${(AV.bitrateFor(w, h, +P.fps, P.q, P.codec) / 1e6).toFixed(1)} Mb/s` +
+      (+P.mblur > 1 ? `, flou de mouvement : rendu ${P.mblur} fois plus long.` : '.');
     fit();
   }
 
@@ -247,6 +281,148 @@
       : P.shapeMode === 'bass' ? "Le cercle prend la forme sur un coup de basse marqué, au plus une fois par intervalle."
       : P.shapeMode === 'cycle' ? 'Le cercle prend la forme à intervalle régulier, puis revient.' : '';
   }
+
+
+  // ---------- Image centrale (pochette, logo) ----------
+  const COVER_STORE = 'av-cover-v1';
+  let coverName = '', coverURL = '';
+  async function setCover(blobOrUrl, name, persistIt) {
+    const src = typeof blobOrUrl === 'string' ? await (await fetch(blobOrUrl)).blob() : blobOrUrl;
+    let img = await createImageBitmap(src);
+    if (Math.max(img.width, img.height) > 1600) {        // on garde une copie raisonnable
+      const s = 1600 / Math.max(img.width, img.height);
+      img = await createImageBitmap(img, { resizeWidth: Math.round(img.width * s), resizeHeight: Math.round(img.height * s), resizeQuality: 'high' });
+    }
+    AV.cover = img; coverName = name;
+    if (coverURL) URL.revokeObjectURL(coverURL);
+    coverURL = URL.createObjectURL(src);
+    if (!booted) return;
+    if (persistIt) {
+      try {
+        const s = Math.min(1, 1024 / Math.max(img.width, img.height)), t = document.createElement('canvas');
+        t.width = Math.round(img.width * s); t.height = Math.round(img.height * s);
+        t.getContext('2d').drawImage(img, 0, 0, t.width, t.height);
+        localStorage.setItem(COVER_STORE, JSON.stringify({ name, data: t.toDataURL('image/webp', 0.9) }));
+      } catch { /* trop gros pour le stockage local : gardée pour cette session */ }
+    }
+    syncUI();
+  }
+  try { const o = JSON.parse(localStorage.getItem(COVER_STORE)); if (o && o.data) setCover(o.data, o.name, false).catch(() => {}); } catch { /* absente */ }
+  $('#coverfile').addEventListener('change', async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try { await setCover(f, f.name, true); status(''); } catch { status('Image centrale illisible.', true); }
+    e.target.value = '';
+  });
+  $('#coverclear').addEventListener('click', () => {
+    AV.cover = null; coverName = '';
+    try { localStorage.removeItem(COVER_STORE); } catch { /* ignoré */ }
+    syncUI();
+  });
+
+  // ---------- Paroles ----------
+  const LYR_STORE = 'av-lyrics-v1';
+  let lyrName = '';
+  function setLyrics(text, name, persistIt) {
+    AV.lyrics = AV.parseLyrics(text); lyrName = name;
+    if (persistIt) try { localStorage.setItem(LYR_STORE, JSON.stringify({ name, text })); } catch { /* trop gros */ }
+    if (P.lyrPos === 'none') P.lyrPos = 'bottom';
+    if (booted) syncUI();
+  }
+  try { const o = JSON.parse(localStorage.getItem(LYR_STORE)); if (o && o.text) setLyrics(o.text, o.name, false); } catch { /* absentes */ }
+  async function loadLyrics(f) {
+    try { setLyrics(await f.text(), f.name, true); status(''); }
+    catch (err) { status(`Paroles inutilisables : ${(err && err.message) || err}.`, true); }
+  }
+  $('#lyrfile').addEventListener('change', e => { const f = e.target.files[0]; if (f) loadLyrics(f); e.target.value = ''; });
+  $('#lyrclear').addEventListener('click', () => {
+    AV.lyrics = null; lyrName = '';
+    try { localStorage.removeItem(LYR_STORE); } catch { /* ignoré */ }
+    syncUI();
+  });
+
+  // ---------- Codecs ----------
+  let codecOK = null;
+  const diskOK = typeof window.showSaveFilePicker === 'function';
+  AV.probeCodecs().then(r => {
+    codecOK = r;
+    document.querySelectorAll('#codecsel option').forEach(o => {
+      o.disabled = !r[o.value];
+      o.textContent = AV.CODECS[o.value].label.replace(' (MP4)', '').replace(' (WebM)', '') + (r[o.value] ? '' : ' (indisponible ici)');
+    });
+    if (!r[P.codec]) { P.codec = 'avc'; persist(); }
+    syncUI();
+  });
+  // ---------- Réglages affichés seulement quand ils ont un effet ----------
+  const COVER_STYLES = ['cercles', 'fractales', 'psyche', 'blob', 'flux'];
+  const USES = {                     // styles qui utilisent chaque réglage du panneau Rendu
+    count: ['barres', 'ondes', 'cercles', 'lignes', 'psyche', 'spectro', 'blob', 'flux'],
+    spin: ['cercles', 'fractales', 'psyche', 'lissajous', 'blob'],
+    sym: ['fractales', 'psyche'],
+    mirror: ['barres', 'ondes', 'spectro'],
+    react: ['cercles', 'fractales', 'psyche', 'lissajous', 'blob', 'flux'],
+  };
+  const field = k => { const el = document.querySelector(`[data-k="${k}"]`); return el && el.closest('label'); };
+  const show = (k, on) => { const el = field(k); if (el) el.classList.toggle('hide', !on); };
+  const sectionOf = sel => $(sel).closest('section');
+  function syncVisibility() {
+    const st = P.style, clear = P.codec === 'vp9a';
+    for (const k of ['count', 'spin', 'sym', 'mirror']) show(k, USES[k].includes(st));
+    show('react', USES.react.includes(st) || P.bgMode === 'grad' || (P.bgMode === 'image' && +P.bgMotion > 0));
+    // Image centrale : seulement pour les styles qui l'affichent ; réglages seulement si une image est chargée
+    sectionOf('#coverfile').classList.toggle('hide', !COVER_STYLES.includes(st));
+    show('coverShape', !!AV.cover); $('#coversliders').classList.toggle('hide', !AV.cover);
+    // Forme SVG : propre au style Cercles ; le mode n'a de sens qu'avec une forme chargée
+    sectionOf('#svgfile').classList.toggle('hide', st !== 'cercles');
+    show('shapeMode', !!AV.shape);
+    // Effets qui peignent le fond : sans objet en WebM transparent
+    for (const k of ['fxGrain', 'fxVignette', 'fxScan']) show(k, !clear);
+    // Texte : police, couleur et réaction seulement s'il y a un titre affiché (la police sert aussi aux paroles)
+    const hasText = !!(P.title || P.sub) && P.textPos !== 'none', hasLyr = !!AV.lyrics && P.lyrPos !== 'none';
+    show('textPos', !!(P.title || P.sub));
+    show('textColor', hasText); show('textReact', hasText);
+    show('font', hasText || hasLyr);
+    // Paroles : réglages seulement avec un fichier chargé
+    show('lyrPos', !!AV.lyrics);
+    $('#lyrsliders').classList.toggle('hide', !hasLyr);
+    // Export
+    $('#todisk').closest('label').classList.toggle('hide', !diskOK);
+  }
+
+  function syncExtras() {
+    syncVisibility();
+    $('#bgsliders').classList.toggle('hide', P.bgMode !== 'image');
+    $('#coverbox').classList.toggle('hide', !AV.cover);
+    if (AV.cover) { $('#coverthumb').src = coverURL; $('#covername').textContent = coverName; }
+    $('#lyrbox').classList.toggle('hide', !AV.lyrics);
+    $('#lyrname').textContent = AV.lyrics ? `${lyrName} · ${AV.lyrics.filter(l => l.text).length} lignes` : '';
+    $('#lyrhint').textContent = AV.lyrics ? 'Ajustez le décalage si les paroles arrivent trop tôt ou trop tard.' : 'Importez un fichier .lrc ou .srt : les paroles s\'affichent ligne par ligne, avec la suivante en plus petit.';
+    const C = AV.CODECS[P.codec] || AV.CODECS.avc;
+    $('#codechint').textContent = P.codec === 'vp9a'
+      ? 'WebM VP9 avec couche alpha : fond transparent (damier dans l\'aperçu), audio Opus. À superposer dans un logiciel de montage (Kdenlive, Shotcut, OBS, DaVinci Resolve…).'
+      : P.codec === 'hevc' ? 'HEVC : environ 30 % plus léger que le H.264 à qualité égale. Lu par la plupart des appareils récents.'
+      : P.codec === 'av1' ? 'AV1 : le plus compact ; encodage plus lent, lu par les navigateurs et appareils récents.' : '';
+    $('#export').textContent = `Exporter en ${C.ext.toUpperCase()}`;
+    $('#todisk').closest('label').title = 'La vidéo est écrite au fur et à mesure dans le fichier choisi : aucune limite de mémoire (longs morceaux, 4K).';
+    screen.classList.toggle('checker', P.codec === 'vp9a');
+  }
+
+  // ---------- Réinitialisation par section ----------
+  document.querySelectorAll('.panel > section').forEach(sec => {
+    const h = sec.querySelector('h2'); if (!h) return;
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'reset'; b.textContent = 'Réinitialiser';
+    b.title = 'Remettre les réglages de cette section par défaut';
+    h.appendChild(b);
+    b.addEventListener('click', () => {
+      const keys = new Set((sec.dataset.keys || '').split(/\s+/).filter(Boolean));
+      sec.querySelectorAll('[data-k]').forEach(el => keys.add(el.dataset.k));
+      for (const k of keys) if (k in DEF) P[k] = DEF[k];
+      if (keys.has('c1')) { const p = PALETTES[0]; Object.assign(P, { pal: 0, c1: p.c[0], c2: p.c[1], c3: p.c[2], bg: p.bg }); }
+      if (keys.has('style')) A.reset();
+      fmtNote = ''; fmtWarn = false;
+      persist(); syncUI();
+    });
+  });
 
   // ---------- Audio ----------
   let au = null, actx = null, src = null, playing = false, t0 = 0, off = 0;
@@ -392,12 +568,32 @@
   let seeking = false;
   $('#seek').addEventListener('input', e => { seeking = true; if (au) seekTo(e.target.value / 1000 * au.dur); });
   $('#seek').addEventListener('change', () => { seeking = false; });
+  function toggleFull() {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if (screen.requestFullscreen) screen.requestFullscreen().catch(() => {});
+  }
+  $('#fs').addEventListener('click', toggleFull);
+  document.addEventListener('fullscreenchange', fit);
   document.addEventListener('keydown', e => {
-    if (e.code === 'Space' && !/INPUT|SELECT|TEXTAREA|BUTTON/.test(e.target.tagName)) { e.preventDefault(); playing ? pause() : play(); }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const tag = e.target.tagName, typing = /INPUT|SELECT|TEXTAREA/.test(tag) && e.target.type !== 'range' && e.target.type !== 'checkbox';
+    if (typing) return;
+    if (e.code === 'Space' && tag !== 'BUTTON') { e.preventDefault(); playing ? pause() : play(); return; }
+    if (tag === 'INPUT' && e.target.type === 'range') return;       // les flèches règlent le curseur
+    if (!au) return;
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      e.preventDefault();
+      seekTo(curTime() + (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 1 : 5));
+    } else if (e.key === 'Home') { e.preventDefault(); seekTo(0); }
+    else if (e.key === 'f' || e.key === 'F') toggleFull();
+    else if (/^[0-9]$/.test(e.key)) {
+      const st = STYLES[(+e.key + 9) % 10];
+      if (st) { P.style = st[0]; A.reset(); persist(); syncUI(); }
+    }
   });
   ['dragenter', 'dragover'].forEach(t => addEventListener(t, e => { e.preventDefault(); document.body.classList.add('dragging'); }));
   ['dragleave', 'drop'].forEach(t => addEventListener(t, e => { e.preventDefault(); if (t === 'drop' || !e.relatedTarget) document.body.classList.remove('dragging'); }));
-  addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f && (f.type === 'image/svg+xml' || /\.svg$/i.test(f.name))) loadSvg(f); else if (f && f.type.startsWith('image/')) { $('#bgfile').files = e.dataTransfer.files; $('#bgfile').dispatchEvent(new Event('change')); } else loadFile(f); });
+  addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f && /\.(lrc|srt|vtt)$/i.test(f.name)) loadLyrics(f); else if (f && (f.type === 'image/svg+xml' || /\.svg$/i.test(f.name))) loadSvg(f); else if (f && f.type.startsWith('image/')) { $('#bgfile').files = e.dataTransfer.files; $('#bgfile').dispatchEvent(new Event('change')); } else loadFile(f); });
 
   // Démo synthétisée : grosse caisse, charleston, basse, nappes et arpège (16 s)
   async function demo() {
@@ -442,12 +638,14 @@
   }
 
   // ---------- Prévisualisation ----------
-  const view = $('#view'), vctx = view.getContext('2d'), screen = $('#screen'), surf = AV.makeSurface();
+  const view = $('#view'), vctx = view.getContext('2d'), surf = AV.makeSurface(), beatDot = $('#beatdot');
   function fit() {
     const [w, h] = dims();
     screen.style.aspectRatio = `${w} / ${h}`;
     screen.style.width = `min(100%, calc(68vh * ${(w / h).toFixed(4)}))`;
-    const r = screen.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
+    screen.style.setProperty('--ar', (w / h).toFixed(5));
+    const full = document.fullscreenElement === screen;
+    const r = (full ? view : screen).getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
     const cw = Math.max(2, Math.round(r.width * dpr)), ch = Math.max(2, Math.round(cw * h / w));
     if (view.width !== cw || view.height !== ch) { view.width = cw; view.height = ch; }
   }
@@ -463,8 +661,10 @@
       A.step(au, t, playing ? dt : 1 / 60, playing);
       // En mode extrait, la barre de progression suit l'extrait, comme dans la vidéo exportée.
       const r = P.range === 'cut' ? cutRange() : null;
-      if (r) AV.render(vctx, view.width, view.height, A, au, t, r[1] - r[0], surf, r[0]);
-      else AV.render(vctx, view.width, view.height, A, au, t, au.dur, surf);
+      const ropt = { transparent: P.codec === 'vp9a' };
+      if (r) AV.render(vctx, view.width, view.height, A, au, t, r[1] - r[0], surf, r[0], ropt);
+      else AV.render(vctx, view.width, view.height, A, au, t, au.dur, surf, 0, ropt);
+      beatDot.style.opacity = (0.15 + 0.85 * A.beat).toFixed(2);
       $('#tcur').textContent = fmtT(t);
       if (!seeking) $('#seek').value = Math.round(t / au.dur * 1000);
     }
@@ -482,34 +682,59 @@
     status("Ce navigateur ne gère pas WebCodecs, nécessaire à l'export. Utilisez Chrome, Edge ou un Firefox récent.", true);
   }
 
+  const baseName = (start, end, W, H, fps) =>
+    `${(P.title || au.name.replace(/\.[^.]+$/, '') || 'visualiseur').replace(/[^\w\- àâçéèêëîïôûùüÿœ]/gi, '').trim() || 'visualiseur'}${P.range === 'cut' ? `_${fmtCut(start).replace(':', 'm')}-${fmtCut(end).replace(':', 'm')}` : ''}_${W}x${H}_${fps}fps`;
+
   $('#export').addEventListener('click', async () => {
     if (!au || exporting) return;
     pause();
-    const [W, H] = dims(), fps = +P.fps;
+    const [W, H] = dims(), fps = +P.fps, C = AV.CODECS[P.codec] || AV.CODECS.avc;
     const r = exportRange();
     if (!r) { syncCut(); status(cutErr, true); return; }
     const [start, end] = r;
+    // Écriture directe : le sélecteur de fichier doit s'ouvrir tout de suite (geste de l'utilisateur).
+    let fileHandle = null;
+    if (P.toDisk && diskOK) {
+      try {
+        fileHandle = await window.showSaveFilePicker({
+          suggestedName: `${baseName(start, end, W, H, fps)}.${C.ext}`,
+          types: [{ description: `Vidéo ${C.ext.toUpperCase()}`, accept: { [C.mime]: [`.${C.ext}`] } }],
+        });
+      } catch (e) {
+        if (e && e.name === 'AbortError') { status('Export annulé.'); return; }
+        status("Écriture directe impossible ici : la vidéo sera gardée en mémoire.", true);
+      }
+    }
     exporting = true; cancelled = false;
     $('#export').disabled = true; $('#prog').classList.remove('hide'); $('#result').classList.add('hide');
     status('');
-    try { await document.fonts.ready; } catch { /* polices facultatives */ }
+    try { await document.fonts.ready; await document.fonts.load(`700 40px "${P.font}"`); await document.fonts.load(`400 40px "${P.font}"`); } catch { /* polices facultatives */ }
+    let mode = '';
     try {
-      const { blob, info } = await AV.exportMp4({
-        au, W, H, fps, q: P.q, start, end,
+      const res = await AV.runExport({
+        au, W, H, fps, q: P.q, codec: P.codec, start, end, fileHandle,
+        mblur: { n: +P.mblur || 1, shutter: 0.5 },
+        onMode: m => { mode = m; },
         isCancelled: () => cancelled,
         onProgress: (i, total, p) => {
           $('#progbar').style.width = `${(i / total * 100).toFixed(1)}%`;
-          $('#progtxt').textContent = `Image ${i} sur ${total} · ${p.speed.toFixed(0)} img/s · reste environ ${fmtT(p.eta)}`;
+          $('#progtxt').textContent = `Image ${i} sur ${total} · ${p.speed.toFixed(p.speed < 10 ? 1 : 0)} img/s · reste environ ${fmtT(p.eta)}` +
+            (mode === 'worker' ? ' · rendu en arrière-plan' : '');
         },
       });
-      lastBlob = blob;
-      lastName = `${(P.title || au.name.replace(/\.[^.]+$/, '') || 'visualiseur').replace(/[^\w\- àâçéèêëîïôûùüÿœ]/gi, '').trim() || 'visualiseur'}${P.range === 'cut' ? `_${fmtCut(start).replace(':', 'm')}-${fmtCut(end).replace(':', 'm')}` : ''}_${W}x${H}_${fps}fps.mp4`;
-      if (outURL) URL.revokeObjectURL(outURL);
-      outURL = URL.createObjectURL(blob);
-      $('#out').src = outURL;
-      $('#result').classList.remove('hide');
-      $('#save').textContent = `Télécharger le MP4 (${(blob.size / 1048576).toFixed(1)} Mo)`;
-      status(`Terminé : ${info}.`);
+      const mo = (res.bytes / 1048576).toFixed(1);
+      if (fileHandle) {
+        status(`Terminé : ${res.info}. Enregistré dans ${fileHandle.name} (${mo} Mo).`);
+      } else {
+        lastBlob = new Blob([res.buffer], { type: res.mime });
+        lastName = `${baseName(start, end, W, H, fps)}.${res.ext}`;
+        if (outURL) URL.revokeObjectURL(outURL);
+        outURL = URL.createObjectURL(lastBlob);
+        $('#out').src = outURL;
+        $('#result').classList.remove('hide');
+        $('#save').textContent = `Télécharger le ${res.ext.toUpperCase()} (${mo} Mo)`;
+        status(`Terminé : ${res.info}.`);
+      }
     } catch (e) {
       status(e && e.message === 'cancel' ? 'Export annulé.' : `Échec de l'export : ${(e && e.message) || e}`, !(e && e.message === 'cancel'));
     } finally {
@@ -534,7 +759,7 @@
   });
 
   // ---------- Démarrage ----------
-  syncUI(); playIcon();
+  booted = true; syncUI(); playIcon();
   requestAnimationFrame(loop);
   demo().catch(() => { $('#track').textContent = 'Importez un fichier audio pour commencer.'; });
   AV.debug = { get au() { return au; }, loadFile, play, pause, loadSvg, A };

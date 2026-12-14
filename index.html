@@ -4,9 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Visualiseur audio</title>
-<meta name="claude:search" content="Générateur de vidéo à partir d'un fichier audio : on importe un son, on choisit un style de visualiseur (barres de spectre, ondes, cercles, lignes, fractales), les couleurs et le rendu, puis on exporte une vidéo MP4 dans le navigateur. Écran de prévisualisation noir à gauche, panneau de réglages à droite. Aussi appelé audio visualizer, spectre audio, oscilloscope.">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&display=swap" rel="stylesheet">
+<meta name="claude:search" content="Générateur de vidéo à partir d'un fichier audio : on importe un son, on choisit un style de visualiseur (barres de spectre, ondes, cercles, lignes, fractales, psyché, spectrogramme, Lissajous, blob, particules), les couleurs, les effets, une pochette, des paroles, puis on exporte une vidéo MP4 ou WebM transparente dans le navigateur. Écran de prévisualisation noir à gauche, panneau de réglages à droite. Aussi appelé audio visualizer, spectre audio, oscilloscope.">
+<link rel="stylesheet" href="fonts/fonts.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -23,6 +22,7 @@
   <section class="stage">
     <div class="screen" id="screen">
       <canvas id="view"></canvas>
+      <button class="fsbtn" id="fs" type="button" title="Plein écran (F)" aria-label="Plein écran"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
       <div class="drop">Déposez votre fichier audio</div>
     </div>
     <div class="transport">
@@ -35,10 +35,20 @@
       <span id="tdur">0:00</span>
     </div>
     <p class="track" id="track">Chargement de la démo…</p>
+    <details class="keys">
+      <summary>Raccourcis clavier</summary>
+      <dl>
+        <dt>Espace</dt><dd>lecture / pause</dd>
+        <dt>← →</dt><dd>reculer / avancer de 5 s (Maj : 1 s)</dd>
+        <dt>Début</dt><dd>revenir au début</dd>
+        <dt>1 … 9, 0</dt><dd>choisir un style</dd>
+        <dt>F</dt><dd>plein écran</dd>
+      </dl>
+    </details>
   </section>
 
   <aside class="panel">
-    <section>
+    <section data-keys="fmt res">
       <h2>Format d'image</h2>
       <div class="formats" id="formats"></div>
       <div class="dims">
@@ -57,12 +67,12 @@
       <p class="hint" id="fmthint"></p>
     </section>
 
-    <section>
+    <section data-keys="style">
       <h2>Style</h2>
       <div class="styles" id="styles"></div>
     </section>
 
-    <section>
+    <section data-keys="pal">
       <h2>Couleurs</h2>
       <div class="swatches" id="palettes"></div>
       <div class="grid4">
@@ -83,6 +93,7 @@
           <input type="file" id="bgfile" accept="image/*" style="font-size:13px;margin-top:8px">
         </label>
       </div>
+      <div id="bgsliders"></div>
       <label class="sub" style="margin-top:14px">Image de référence (le visualiseur reprend ses couleurs)
         <input type="file" id="reffile" accept="image/*" style="display:block;font-size:13px;margin-top:8px">
       </label>
@@ -92,6 +103,28 @@
         <button class="btn" id="refnext" type="button">Autre combinaison</button>
         <button class="btn" id="refapply" type="button">Réappliquer</button>
       </div>
+    </section>
+
+    <section data-keys="coverShape coverSize">
+      <h2>Image centrale (pochette, logo)</h2>
+      <div class="grid2">
+        <label>Image
+          <input type="file" id="coverfile" accept="image/*" style="font-size:13px;margin-top:8px">
+        </label>
+        <label>Découpe
+          <select data-k="coverShape">
+            <option value="circle">Disque</option>
+            <option value="square">Carré arrondi</option>
+          </select>
+        </label>
+      </div>
+      <div class="shapebox hide" id="coverbox">
+        <img id="coverthumb" alt="Image centrale">
+        <span id="covername"></span>
+        <button class="btn" id="coverclear" type="button">Retirer</button>
+      </div>
+      <div id="coversliders"></div>
+      <p class="hint">Affichée au centre du visualiseur ; elle pulse avec les basses.</p>
     </section>
 
     <section>
@@ -121,7 +154,13 @@
     <section>
       <h2>Rendu</h2>
       <div id="sliders"></div>
-      <label class="check"><input type="checkbox" data-k="mirror"> Miroir (barres et ondes)</label>
+      <label class="check"><input type="checkbox" data-k="mirror"> Miroir</label>
+    </section>
+
+    <section>
+      <h2>Effets <span class="beat" id="beatdot" title="S'allume sur chaque temps fort détecté"></span></h2>
+      <div id="fxsliders"></div>
+      <p class="hint">Secousse, zoom, éclair et aberration réagissent aux temps forts détectés sur les basses.</p>
     </section>
 
     <section>
@@ -131,18 +170,74 @@
       <div class="grid2" style="margin-top:8px">
         <label>Position
           <select data-k="textPos">
+            <option value="tl">Haut gauche</option>
+            <option value="tc">Haut centre</option>
+            <option value="tr">Haut droite</option>
+            <option value="cc">Centre</option>
             <option value="bl">Bas gauche</option>
             <option value="bc">Bas centre</option>
+            <option value="br">Bas droite</option>
             <option value="none">Aucun texte</option>
+          </select>
+        </label>
+        <label>Police
+          <select data-k="font" id="fontsel"></select>
+        </label>
+        <label>Couleur
+          <select data-k="textColor">
+            <option value="auto">Automatique</option>
+            <option value="c1">Couleur 1</option>
+            <option value="c2">Couleur 2</option>
+            <option value="c3">Couleur 3</option>
           </select>
         </label>
         <label class="check" style="align-self:end"><input type="checkbox" data-k="progress"> Barre de progression</label>
       </div>
+      <div id="textsliders"></div>
     </section>
 
-    <section>
-      <h2>Export MP4</h2>
+    <section data-keys="lyrPos lyrSize lyrOffset">
+      <h2>Paroles synchronisées</h2>
       <div class="grid2">
+        <label>Fichier .lrc ou .srt
+          <input type="file" id="lyrfile" accept=".lrc,.srt,.vtt,.txt" style="font-size:13px;margin-top:8px">
+        </label>
+        <label>Position
+          <select data-k="lyrPos">
+            <option value="bottom">Bas</option>
+            <option value="center">Centre</option>
+            <option value="top">Haut</option>
+            <option value="none">Masquées</option>
+          </select>
+        </label>
+      </div>
+      <div class="shapebox hide" id="lyrbox">
+        <span id="lyrname"></span>
+        <button class="btn" id="lyrclear" type="button">Retirer</button>
+      </div>
+      <div id="lyrsliders"></div>
+      <p class="hint" id="lyrhint">Les paroles s'affichent ligne par ligne, avec la suivante en plus petit.</p>
+    </section>
+
+    <section data-keys="cutA cutB">
+      <h2>Export vidéo</h2>
+      <div class="grid2">
+        <label>Codec
+          <select data-k="codec" id="codecsel">
+            <option value="avc">H.264 (MP4)</option>
+            <option value="hevc">HEVC (MP4)</option>
+            <option value="av1">AV1 (MP4)</option>
+            <option value="vp9a">WebM transparent</option>
+          </select>
+        </label>
+        <label>Flou de mouvement
+          <select data-k="mblur">
+            <option value="1">Aucun</option>
+            <option value="3">Léger (3 sous-images)</option>
+            <option value="5">Moyen (5)</option>
+            <option value="8">Fort (8)</option>
+          </select>
+        </label>
         <label>Images/s
           <select data-k="fps">
             <option value="24">24</option><option value="30">30</option><option value="60">60</option>
@@ -182,8 +277,11 @@
         <button class="btn wide" type="button" id="cutplay">Écouter l'extrait</button>
         <p class="hint" id="cuthint"></p>
       </div>
+      <div id="exportsliders"></div>
+      <label class="check"><input type="checkbox" data-k="toDisk" id="todisk"> Écrire directement dans un fichier</label>
+      <p class="hint" id="codechint"></p>
       <p class="hint" id="rate"></p>
-      <button class="btn primary wide" id="export" style="margin-top:12px">Exporter en MP4</button>
+      <button class="btn primary wide" id="export" style="margin-top:12px">Exporter la vidéo</button>
       <div id="prog" class="hide">
         <div class="bar"><i id="progbar"></i></div>
         <p class="hint" id="progtxt"></p>
@@ -192,7 +290,7 @@
       <p class="hint" id="status"></p>
       <div class="result hide" id="result">
         <video id="out" controls playsinline></video>
-        <button class="btn primary wide" id="save" style="margin-top:10px">Télécharger le MP4</button>
+        <button class="btn primary wide" id="save" style="margin-top:10px">Télécharger la vidéo</button>
       </div>
     </section>
   </aside>
@@ -202,6 +300,8 @@
 <script src="js/media.js"></script>
 <script src="js/analyse.js"></script>
 <script src="js/styles.js"></script>
+<script src="js/styles-plus.js"></script>
+<script src="js/webm.js"></script>
 <script src="js/export.js"></script>
 <script src="js/app.js"></script>
 </body>

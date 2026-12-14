@@ -62,6 +62,27 @@ window.AV = window.AV || {};
       this.hist = []; this.spin = 0; this.travel = 0; this.acc = 0;
       this.bass = this.mid = this.high = this.level = 0;
       this.shapeW = 0; this.shapeLin = 0; this.shapeT = 0; this.shapeIdle = 1e9; this.bassAvg = 0;
+      // Temps forts : énergie brute des basses, moyenne et écart type glissants (~1 s)
+      this.lowE = 0; this.lowMean = 0; this.lowVar = 0; this.sinceBeat = 1e9;
+      this.beat = 0; this.onset = false; this.beats = 0; this.dt = 1 / 60;
+      this.long = []; this.longAcc = 0;
+    }
+
+    // Détection des temps forts : on compare l'énergie brute (non lissée) des basses
+    // à sa moyenne glissante + 1,4 écart type. Les constantes de temps dépendent de dt,
+    // si bien que la détection est la même à 24, 30 ou 60 img/s et en prévisualisation.
+    beatStep(e, dt, adv) {
+      this.onset = false;
+      if (!adv) return;
+      const prev = this.lowE; this.lowE = e;
+      const k = Math.min(1, dt / 1.2), d = e - this.lowMean;
+      this.lowMean += d * k; this.lowVar += (d * d - this.lowVar) * k;
+      this.sinceBeat += dt;
+      const thr = this.lowMean + 1.4 * Math.sqrt(this.lowVar) + 0.02;
+      if (e > thr && e > 0.22 && e >= prev && this.sinceBeat > 0.18) {
+        this.onset = true; this.beats++; this.sinceBeat = 0;
+        this.beat = 1;
+      } else this.beat *= Math.exp(-dt / 0.16);
     }
 
     // Poids de la forme SVG : 0 = cercle, 1 = forme importée.
@@ -71,10 +92,9 @@ window.AV = window.AV || {};
       if (mode === 'cycle') { this.shapeW = AV.cycleWeight(t, +P.shapeEvery, +P.shapeHold, +P.shapeTrans); return; }
       if (mode !== 'bass') { this.shapeW = 0; this.shapeLin = 0; return; }
       if (adv) {
-        // Déclenchée par un coup de basse nettement au-dessus de la moyenne, au plus une fois par intervalle
-        this.bassAvg += (this.bass - this.bassAvg) * Math.min(1, dt / 1.5);
+        // Déclenchée par un temps fort détecté sur les basses, au plus une fois par intervalle
         this.shapeIdle += dt;
-        if (this.shapeT <= 0 && this.shapeIdle >= +P.shapeEvery && this.bass > Math.max(0.3, this.bassAvg * 1.25)) {
+        if (this.shapeT <= 0 && this.shapeIdle >= +P.shapeEvery && this.onset && this.lowE > 0.3) {
           this.shapeT = +P.shapeHold + +P.shapeTrans; this.shapeIdle = -this.shapeT;
         }
         this.shapeT -= dt;
@@ -91,7 +111,8 @@ window.AV = window.AV || {};
       if (this.n !== P.count || this.sr !== au.sr) this.setup(P.count, au.sr);
       spectrum(au.mono, au.sr, t);
       const k = N / au.sr, rel = Math.pow(P.smooth, dt * 60), dec = dt * 0.55;
-      let sb = 0, nb = 0, sm = 0, nm = 0, sh = 0, nh = 0, sa = 0;
+      let sb = 0, nb = 0, sm = 0, nm = 0, sh = 0, nh = 0, sa = 0, eb = 0;
+      this.dt = dt; this.adv = adv;
       for (let i = 0; i < this.n; i++) {
         let m = 0;
         if (this.hi[i] - this.lo[i] <= 1) {
@@ -109,10 +130,11 @@ window.AV = window.AV || {};
         this.peak[i] = Math.max(this.v[i], this.peak[i] - dec);
         const v = this.v[i], f = this.fc[i];
         sa += v;
-        if (f < 160) { sb += v; nb++; } else if (f < 2000) { sm += v; nm++; } else { sh += v; nh++; }
+        if (f < 160) { sb += v; nb++; eb += x; } else if (f < 2000) { sm += v; nm++; } else { sh += v; nh++; }
       }
       this.bass = nb ? sb / nb : 0; this.mid = nm ? sm / nm : 0; this.high = nh ? sh / nh : 0;
       this.level = sa / this.n;
+      this.beatStep(nb ? eb / nb : 0, dt, adv);
       this.shapeStep(t, dt, adv);
 
       if (adv) {
@@ -123,10 +145,12 @@ window.AV = window.AV || {};
           this.acc -= 1 / 30;
           this.hist.unshift(Float32Array.from(this.v));
           if (this.hist.length > 48) this.hist.pop();
+          this.long.unshift(this.hist[0]);           // historique long (12 s) pour le spectrogramme
+          if (this.long.length > 360) this.long.pop();
         }
       }
-      if (!this.hist.length) this.hist.push(Float32Array.from(this.v));
-      else if (!adv) this.hist[0] = Float32Array.from(this.v);
+      if (!this.hist.length) { this.hist.push(Float32Array.from(this.v)); this.long.unshift(this.hist[0]); }
+      else if (!adv) { this.hist[0] = Float32Array.from(this.v); this.long[0] = this.hist[0]; }
 
       // Point de départ stable de l'oscilloscope : premier passage par zéro montant
       const d = au.mono, s0 = Math.max(1, Math.round(t * au.sr) - 1024);
