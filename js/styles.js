@@ -660,9 +660,30 @@ window.AV = window.AV || {};
     if (layer.width !== W || layer.height !== H) { layer.width = W; layer.height = H; }
     lc.setTransform(1, 0, 0, 1, 0, 0); lc.globalAlpha = 1; lc.globalCompositeOperation = 'source-over';
     lc.clearRect(0, 0, W, H);
-    (DRAW[P.style] || DRAW.barres)(lc, W, H, u, A, au, t, surf);
-    if (P.style !== 'psyche') surf.fbStyle = null;
-    if (P.style !== 'flux') surf.flux = null;
+    // Enchaînement automatique : pendant un fondu, les deux styles sont dessinés chacun sur son
+    // calque puis mélangés (le sortant s'agrandit et s'efface, l'entrant arrive de légèrement plus petit).
+    const seq = AV.seqAt ? AV.seqAt(t) : null;
+    const sa = seq ? seq.a : P.style;
+    if (!seq || !seq.b) (DRAW[sa] || DRAW.barres)(lc, W, H, u, A, au, t, surf);
+    else {
+      const two = [[seq.a, 'la', 1 - seq.k, 1 + 0.07 * seq.k], [seq.b, 'lb', seq.k, 0.94 + 0.06 * seq.k]];
+      for (const [st, key, , ] of two) {
+        const cv = surf[key] || (surf[key] = mkCanvas()), cc = cv.getContext('2d');
+        if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+        cc.setTransform(1, 0, 0, 1, 0, 0); cc.globalAlpha = 1; cc.globalCompositeOperation = 'source-over';
+        cc.clearRect(0, 0, W, H);
+        (DRAW[st] || DRAW.barres)(cc, W, H, u, A, au, t, surf);
+      }
+      for (const [, key, alpha, sc] of two) {
+        lc.save(); lc.globalAlpha = alpha;
+        lc.translate(W / 2, H / 2); lc.scale(sc, sc); lc.translate(-W / 2, -H / 2);
+        lc.drawImage(surf[key], 0, 0); lc.restore();
+      }
+    }
+    const act = seq && seq.b ? [seq.a, seq.b] : [sa];
+    AV.liveStyle = seq ? (seq.b && seq.k > 0.5 ? seq.b : seq.a) : P.style;
+    if (!act.includes('psyche')) surf.fbStyle = null;
+    if (!act.includes('flux')) surf.flux = null;
 
     // Caméra : secousse et zoom pulsé sur les temps forts
     const shake = (+P.fxShake || 0) * A.beat, zoom = 1 + (+P.fxZoom || 0) * 0.08 * A.beat;

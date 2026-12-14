@@ -48,7 +48,8 @@
   const TEXT_SLIDERS = [['textReact', 'Réaction du texte au son', 0, 1, 0.05, 0]];
   const LYR_SLIDERS = [['lyrSize', 'Taille des paroles', 0.5, 2, 0.05, 1], ['lyrOffset', 'Décalage des paroles', -5, 5, 0.1, 0]];
   const EXPORT_SLIDERS = [['fadeIn', 'Fondu d\'entrée', 0, 5, 0.1, 0], ['fadeOut', 'Fondu de sortie', 0, 5, 0.1, 0]];
-  const ALL_SLIDERS = SLIDERS.concat(BG_SLIDERS, COVER_SLIDERS, FX_SLIDERS, TEXT_SLIDERS, LYR_SLIDERS, EXPORT_SLIDERS);
+  const SEQ_SLIDERS = [['seqEvery', 'Intervalle', 4, 60, 1, 16], ['seqFade', 'Durée du fondu', 0.3, 6, 0.1, 2]];
+  const ALL_SLIDERS = SLIDERS.concat(BG_SLIDERS, COVER_SLIDERS, FX_SLIDERS, TEXT_SLIDERS, LYR_SLIDERS, EXPORT_SLIDERS, SEQ_SLIDERS);
   const SHAPE_SLIDERS = [
     ['shapeEvery', 'Intervalle entre deux retours', 2, 30, 0.5, 8],
     ['shapeHold', 'Durée sur la forme', 0.5, 10, 0.1, 2.5],
@@ -57,7 +58,7 @@
   ];
   // Styles qui savent prendre la forme d'un SVG importé
   const SHAPE_STYLES = ['barres', 'ondes', 'cercles', 'lignes', 'fractales', 'psyche', 'spectro', 'lissajous', 'blob', 'flux'];
-  const SECONDS = ['shapeEvery', 'shapeHold', 'shapeTrans', 'fadeIn', 'fadeOut', 'lyrOffset'];
+  const SECONDS = ['shapeEvery', 'shapeHold', 'shapeTrans', 'fadeIn', 'fadeOut', 'lyrOffset', 'seqEvery', 'seqFade'];
   // Formats d'image : clé, libellé, rapport largeur:hauteur. La définition fixe le petit côté.
   const FORMATS = [
     ['169', 'Paysage 16:9', 16, 9],
@@ -97,6 +98,7 @@
     shapeMode: 'cycle', refCols: null, refCombo: 0, refThumb: '',
     coverShape: 'circle', font: 'Sora', textColor: 'auto', lyrPos: 'bottom',
     codec: 'avc', mblur: '1', toDisk: false,
+    seqMode: 'off', seqOrder: 'list', seqStyles: STYLES.map(x => x[0]),
   };
   ALL_SLIDERS.concat(SHAPE_SLIDERS).forEach(s => { DEF[s[0]] = s[5]; });
   let saved = {};
@@ -132,6 +134,9 @@
   $('#textsliders').innerHTML = sliderHTML(TEXT_SLIDERS);
   $('#lyrsliders').innerHTML = sliderHTML(LYR_SLIDERS);
   $('#exportsliders').innerHTML = sliderHTML(EXPORT_SLIDERS);
+  $('#seqsliders').innerHTML = sliderHTML(SEQ_SLIDERS);
+  $('#seqpick').innerHTML = STYLES.map(([k, l]) => `<button type="button" data-seq="${k}" aria-pressed="false">${l}</button>`).join('');
+  if (!Array.isArray(P.seqStyles)) P.seqStyles = STYLES.map(x => x[0]);
   $('#fontsel').innerHTML = AV.FONTS.map(f => `<option value="${f}" style="font-family:'${f}'">${f}</option>`).join('');
 
   const fmtVal = (k, v) => k === 'count' || k === 'sym' ? String(v)
@@ -374,15 +379,17 @@
   const field = k => { const el = document.querySelector(`[data-k="${k}"]`); return el && el.closest('label'); };
   const show = (k, on) => { const el = field(k); if (el) el.classList.toggle('hide', !on); };
   const sectionOf = sel => $(sel).closest('section');
+  // Styles qui peuvent apparaître : le style choisi, plus ceux de l'enchaînement s'il est actif.
+  const liveStyles = () => P.seqMode === 'off' ? [P.style] : [...new Set([P.style, ...(P.seqStyles || [])])];
   function syncVisibility() {
-    const st = P.style, clear = P.codec === 'vp9a';
-    for (const k of ['count', 'spin', 'sym', 'mirror']) show(k, USES[k].includes(st));
-    show('react', USES.react.includes(st) || P.bgMode === 'grad' || (P.bgMode === 'image' && +P.bgMotion > 0));
+    const sts = liveStyles(), any = list => sts.some(x => list.includes(x)), clear = P.codec === 'vp9a';
+    for (const k of ['count', 'spin', 'sym', 'mirror']) show(k, any(USES[k]));
+    show('react', any(USES.react) || P.bgMode === 'grad' || (P.bgMode === 'image' && +P.bgMotion > 0));
     // Image centrale : seulement pour les styles qui l'affichent ; réglages seulement si une image est chargée
-    sectionOf('#coverfile').classList.toggle('hide', !COVER_STYLES.includes(st));
+    sectionOf('#coverfile').classList.toggle('hide', !any(COVER_STYLES));
     show('coverShape', !!AV.cover); $('#coversliders').classList.toggle('hide', !AV.cover);
     // Forme SVG : propre au style Cercles ; le mode n'a de sens qu'avec une forme chargée
-    sectionOf('#svgfile').classList.toggle('hide', !SHAPE_STYLES.includes(st));
+    sectionOf('#svgfile').classList.toggle('hide', !any(SHAPE_STYLES));
     show('shapeMode', !!AV.shape);
     // Effets qui peignent le fond : sans objet en WebM transparent
     for (const k of ['fxGrain', 'fxVignette', 'fxScan']) show(k, !clear);
@@ -398,7 +405,43 @@
     $('#todisk').closest('label').classList.toggle('hide', !diskOK);
   }
 
+  // ---------- Enchaînement des styles ----------
+  let cutsKey = '';
+  function refreshCuts() {
+    if (!au || P.seqMode !== 'music') return;
+    const key = `${au.name}|${au.dur}|${au.mono.length}|${P.seqEvery}`;
+    if (key === cutsKey) return;
+    cutsKey = key;
+    AV.seqCuts = AV.musicCuts(au.mono, au.sr, +P.seqEvery);
+  }
+  const STYLE_NAME = Object.fromEntries(STYLES.map(([k, l]) => [k, l]));
+  function syncSeq() {
+    const on = P.seqMode !== 'off';
+    show('seqOrder', on);
+    $('#seqsliders').classList.toggle('hide', !on);
+    $('#seqpick').classList.toggle('hide', !on);
+    const lab = field('seqEvery'); if (lab) lab.querySelector('span').textContent = P.seqMode === 'music' ? 'Écart minimal' : 'Intervalle';
+    document.querySelectorAll('[data-seq]').forEach(b => b.setAttribute('aria-pressed', P.seqStyles.includes(b.dataset.seq)));
+    refreshCuts();
+    const times = on && au ? AV.seqTimes(au.dur) : [];
+    $('#seqticks').innerHTML = times.map(t => `<i style="left:${(t / au.dur * 100).toFixed(2)}%"></i>`).join('');
+    $('#seqhint').textContent = !on ? 'Le visualiseur peut passer d\'un style à l\'autre au fil du morceau, avec un fondu enchaîné.'
+      : !P.seqStyles.length ? 'Choisissez au moins un style à inclure.'
+      : !times.length ? (P.seqMode === 'music' ? 'Aucun changement de partie trouvé : baissez l\'écart minimal ou passez en mode Régulier.'
+        : 'Aucun changement : l\'intervalle est plus long que le morceau.')
+      : `${times.length} changement${times.length > 1 ? 's' : ''} sur le morceau (repères sous la barre de lecture), ` +
+        (P.seqMode === 'music' ? 'calés sur les changements de partie et les attaques. ' : 'à intervalle fixe. ') +
+        `On commence par ${STYLE_NAME[P.style]}.`;
+  }
+  $('#seqpick').addEventListener('click', e => {
+    const b = e.target.closest('[data-seq]'); if (!b) return;
+    const k = b.dataset.seq, cur = P.seqStyles || [];
+    P.seqStyles = cur.includes(k) ? cur.filter(x => x !== k) : STYLES.map(x => x[0]).filter(x => x === k || cur.includes(x));
+    persist(); syncUI();
+  });
+
   function syncExtras() {
+    syncSeq();
     syncVisibility();
     $('#bgsliders').classList.toggle('hide', P.bgMode !== 'image');
     $('#coverbox').classList.toggle('hide', !AV.cover);
@@ -426,7 +469,7 @@
     b.addEventListener('click', () => {
       const keys = new Set((sec.dataset.keys || '').split(/\s+/).filter(Boolean));
       sec.querySelectorAll('[data-k]').forEach(el => keys.add(el.dataset.k));
-      for (const k of keys) if (k in DEF) P[k] = DEF[k];
+      for (const k of keys) if (k in DEF) P[k] = Array.isArray(DEF[k]) ? DEF[k].slice() : DEF[k];
       if (keys.has('c1')) { const p = PALETTES[0]; Object.assign(P, { pal: 0, c1: p.c[0], c2: p.c[1], c3: p.c[2], bg: p.bg }); }
       if (keys.has('style')) A.reset();
       fmtNote = ''; fmtWarn = false;
@@ -538,6 +581,8 @@
       ? `Démo intégrée : ${Math.round(au.dur)} s générées dans le navigateur. Importez votre son ou déposez-le sur l'écran.`
       : `${name} · ${fmtT(au.dur)} · ${au.sr / 1000} kHz · ${buf.numberOfChannels > 1 ? 'stéréo' : 'mono'}`;
     if (!isDemo && !P.title) { P.title = name.replace(/\.[^.]+$/, ''); syncUI(); }
+    cutsKey = ''; AV.seqCuts = null;
+    if (booted) syncUI();
     $('#result').classList.add('hide');
   }
 
@@ -661,7 +706,7 @@
   }
   const resizer = new ResizeObserver(fit); resizer.observe(screen);
 
-  let exporting = false, last = performance.now();
+  let exporting = false, last = performance.now(), shownLive = null;
   function loop(now) {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     if (au && !exporting) {
@@ -675,6 +720,11 @@
       if (r) AV.render(vctx, view.width, view.height, A, au, t, r[1] - r[0], surf, r[0], ropt);
       else AV.render(vctx, view.width, view.height, A, au, t, au.dur, surf, 0, ropt);
       beatDot.style.opacity = (0.15 + 0.85 * A.beat).toFixed(2);
+      const live = P.seqMode !== 'off' ? AV.liveStyle : null;
+      if (live !== shownLive) {
+        shownLive = live;
+        document.querySelectorAll('[data-seq]').forEach(b => b.classList.toggle('live', b.dataset.seq === live));
+      }
       $('#tcur').textContent = fmtT(t);
       if (!seeking) $('#seek').value = Math.round(t / au.dur * 1000);
     }

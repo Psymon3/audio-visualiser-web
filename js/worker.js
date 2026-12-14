@@ -3,7 +3,7 @@
 self.window = self;
 let ok = true;
 try {
-  importScripts('../lib/mp4-muxer.js', 'media.js', 'analyse.js', 'styles.js', 'styles-plus.js', 'webm.js', 'export.js');
+  importScripts('../lib/mp4-muxer.js', 'media.js', 'analyse.js', 'styles.js', 'styles-plus.js', 'sequence.js', 'webm.js', 'export.js');
   ok = typeof OffscreenCanvas === 'function' && typeof VideoEncoder === 'function' && typeof AV.exportVideo === 'function';
 } catch { ok = false; }
 postMessage({ type: 'ready', ok });
@@ -37,7 +37,7 @@ onmessage = async e => {
   const m = e.data;
   if (m.type === 'cancel') { cancelled = true; return; }
   if (m.type !== 'start') return;
-  AV.P = m.P; AV.shape = m.shape; AV.bgImage = m.bgImage; AV.cover = m.cover; AV.lyrics = m.lyrics;
+  AV.P = m.P; AV.shape = m.shape; AV.bgImage = m.bgImage; AV.cover = m.cover; AV.lyrics = m.lyrics; AV.seqCuts = m.seqCuts;
   await loadFonts(m.fontCss, m.P.font);
   let sink = null;
   try {

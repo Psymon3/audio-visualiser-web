@@ -74,6 +74,15 @@ Importez un SVG (logo, silhouette, pictogramme) : **tous les styles** peuvent pr
 
 Modes : **périodique** (intervalle, durée sur la forme, durée de transition), **sur les basses** (déclenché par un temps fort, au plus une fois par intervalle), **permanent** ou **désactivé**. La transition cercle ↔ forme est progressive, et les SVG à plusieurs tracés sont gérés.
 
+### Enchaînement des styles
+
+Le visualiseur peut changer de style au fil du morceau, avec un **fondu enchaîné** : le style sortant s'efface en s'agrandissant légèrement pendant que le suivant apparaît (courbe douce, durée réglable de 0,3 à 6 s).
+
+- **Sur la musique** : les changements sont placés aux changements de partie (variation du niveau et du timbre sur quelques secondes), puis calés sur l'attaque la plus proche. Le réglage « Écart minimal » évite les changements trop rapprochés.
+- **Régulier** : un changement toutes les N secondes (4 à 60 s).
+- Ordre **dans l'ordre** ou **au hasard** (le hasard est reproductible : l'aperçu et l'export donnent la même suite), et choix des styles inclus. Le morceau commence toujours par le style sélectionné.
+- Les changements prévus sont marqués sous la barre de lecture, et le style en cours est mis en évidence dans le panneau.
+
 ### Couleurs, fond et images
 
 - 6 palettes prêtes, ou 3 couleurs et un fond libres.
@@ -143,7 +152,7 @@ L'écriture directe dans un fichier demande Chrome ou Edge (File System Access).
 Le rendu est **hors ligne, image par image** (pas une capture d'écran en temps réel) : la qualité est constante et ne dépend pas de la puissance de la machine, une machine lente met juste plus de temps.
 
 1. **Analyse** (`js/analyse.js`) : FFT de 4096 points (fenêtre de Hann) calculée directement sur l'`AudioBuffer`, à l'instant exact de chaque image ; bandes logarithmiques, basses / médiums / aigus, temps forts, historiques. Pour un extrait, l'analyse est pré-roulée sur les secondes qui précèdent pour que lissage, historique et rétroaction soient dans le même état qu'en lecture continue.
-2. **Rendu** (`js/styles.js`, `js/styles-plus.js`) : chaque image est dessinée sur un canvas (OffscreenCanvas dans le Worker) à la résolution finale, puis lueur, effets, texte, paroles et fondus.
+2. **Rendu** (`js/styles.js`, `js/styles-plus.js`, `js/sequence.js`) : chaque image est dessinée sur un canvas (OffscreenCanvas dans le Worker) à la résolution finale, puis lueur, effets, texte, paroles et fondus. Pendant un enchaînement, les deux styles sont dessinés sur des calques séparés puis mélangés.
 3. **Encodage** (`js/export.js`) : vidéo avec `VideoEncoder`, audio en AAC 256 kb/s avec `AudioEncoder` (Opus en repli et pour le WebM), puis multiplexage avec [mp4-muxer](https://github.com/Vanilagy/mp4-muxer) ou `js/webm.js` (WebM avec alpha en BlockAdditions, SeekHead et Cues).
 
 Débit vidéo H.264 : 0,08 / 0,16 / 0,30 bit par pixel et par image (Standard / Haute / Maximale), soit environ 5 / 10 / 19 Mb/s en 1080p30. HEVC : 70 % de ce débit, AV1 : 65 %, VP9 : 90 % (plus un quart pour la couche alpha).
@@ -160,6 +169,7 @@ js/media.js         palette extraite d'une image, lecture des SVG, lecture des p
 js/analyse.js       FFT et analyse (bandes, temps forts, historiques, poids de la forme SVG)
 js/styles.js        6 premiers styles, forme SVG partagée, image centrale, fond, lueur, effets, texte, paroles, fondus
 js/styles-plus.js   styles Spectro, Lissajous, Blob et Particules
+js/sequence.js      enchaînement des styles (détection des changements de partie, fondus)
 js/webm.js          multiplexeur WebM (VP9 + alpha, Opus)
 js/export.js        encodage WebCodecs, multiplexage, écriture sur disque, lancement du Worker
 js/worker.js        Worker d'export (OffscreenCanvas)
