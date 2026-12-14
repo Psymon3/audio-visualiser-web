@@ -208,4 +208,46 @@ window.AV = window.AV || {};
     const e = v => v * v * (3 - 2 * v);
     return x < tr ? e(x / tr) : x < L - tr ? 1 : e(Math.max(0, (L - x) / tr));
   };
+
+  // ---------- Paroles synchronisées ----------
+  // LRC : « [01:23.45] texte » (plusieurs balises par ligne acceptées, mots minutés <00:01.00> ignorés).
+  // SRT / VTT : blocs « 00:01:23,450 --> 00:01:25,000 » suivis du texte.
+  // Renvoie une liste triée [{ a, b, text }] en secondes.
+  AV.parseLyrics = (text) => {
+    const out = [], src = String(text).replace(/^\uFEFF/, '').replace(/\r/g, '');
+    const ts = str => {
+      const m = str.trim().match(/^(?:(\d+):)?(\d+):(\d+(?:[.,]\d+)?)$/);
+      return m ? (+(m[1] || 0)) * 3600 + +m[2] * 60 + +m[3].replace(',', '.') : NaN;
+    };
+    if (/-->/.test(src)) {
+      for (const block of src.split(/\n{2,}/)) {
+        const lines = block.split('\n').filter(l => l.trim());
+        const k = lines.findIndex(l => l.includes('-->'));
+        if (k < 0) continue;
+        const [l, r] = lines[k].split('-->');
+        const a = ts(l), b = ts(r.trim().split(/\s+/)[0]);
+        if (!Number.isFinite(a) || !Number.isFinite(b)) continue;
+        const txt = lines.slice(k + 1).join(' ').replace(/<[^>]*>/g, '').replace(/\{[^}]*\}/g, '').trim();
+        out.push({ a, b, text: txt });
+      }
+    } else {
+      let offset = 0;
+      const om = src.match(/\[offset:\s*([+-]?\d+)\]/i);
+      if (om) offset = +om[1] / 1000;
+      for (const line of src.split('\n')) {
+        const tags = [...line.matchAll(/\[(\d+:\d+(?:[.,]\d+)?)\]/g)];
+        if (!tags.length) continue;
+        const txt = line.replace(/\[[^\]]*\]/g, '').replace(/<\d+:\d+(?:[.,]\d+)?>/g, '').trim();
+        for (const m of tags) { const a = ts(m[1]); if (Number.isFinite(a)) out.push({ a: Math.max(0, a - offset), b: NaN, text: txt }); }
+      }
+      out.sort((x, y) => x.a - y.a);
+      for (let i = 0; i < out.length; i++) {
+        const nx = out[i + 1];
+        out[i].b = Math.min(nx ? nx.a : out[i].a + 6, out[i].a + 8);
+      }
+    }
+    out.sort((x, y) => x.a - y.a);
+    if (!out.some(l => l.text)) throw new Error('aucune ligne minutée trouvée');
+    return out;
+  };
 }

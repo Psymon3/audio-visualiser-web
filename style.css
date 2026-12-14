@@ -58,8 +58,8 @@ input[type=color]{width:100%;height:44px;border:1px solid var(--line);border-rad
 .btn:disabled{opacity:.45;cursor:not-allowed}
 button:focus-visible,input:focus-visible,select:focus-visible,label.btn:focus-within{outline:3px solid var(--acc);outline-offset:2px}
 .round{width:48px;height:48px;border-radius:50%;border:0;background:var(--acc);color:var(--acc-ink);display:grid;place-items:center;cursor:pointer;flex:none}
-.styles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-.styles button{display:grid;justify-items:center;gap:4px;padding:10px 2px 8px;border-radius:10px;border:1px solid var(--line);background:var(--field);color:var(--ink);font:12px Sora,sans-serif;cursor:pointer;min-height:64px}
+.styles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.styles button{display:grid;justify-items:center;gap:4px;padding:10px 2px 8px;border-radius:10px;border:1px solid var(--line);background:var(--field);color:var(--ink);font:11.5px Sora,sans-serif;cursor:pointer;min-height:64px;overflow:hidden;text-overflow:ellipsis}
 .styles button svg{width:26px;height:26px}
 .styles button[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc);color:var(--acc)}
 .swatches{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-bottom:12px}
@@ -89,6 +89,21 @@ button:focus-visible,input:focus-visible,select:focus-visible,label.btn:focus-wi
 .shapebox svg{width:56px;height:56px;border-radius:8px;border:1px solid var(--line);background:var(--field);color:var(--acc);flex:none}
 .shapebox span{flex:1;font-size:13px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hide{display:none!important}
+.shapebox img{width:56px;height:56px;object-fit:cover;border-radius:8px;border:1px solid var(--line);flex:none}
+h2{display:flex;align-items:center;gap:8px}
+h2 .reset{margin-left:auto;border:0;background:none;color:var(--mute);font:12px Sora,sans-serif;cursor:pointer;padding:4px 6px;border-radius:6px;opacity:.7}
+h2 .reset:hover,h2 .reset:focus-visible{opacity:1;color:var(--acc)}
+.beat{width:10px;height:10px;border-radius:50%;background:var(--acc);opacity:.15;display:inline-block;transition:opacity 60ms}
+.fsbtn{position:absolute;top:10px;right:10px;width:36px;height:36px;border-radius:9px;border:0;background:#0008;color:#fff;display:grid;place-items:center;cursor:pointer;opacity:0;transition:opacity .2s}
+.screen:hover .fsbtn,.fsbtn:focus-visible{opacity:1}
+.screen.checker{background:repeating-conic-gradient(#2a2a2a 0 25%,#1a1a1a 0 50%) 0 0/24px 24px}
+.screen:fullscreen{display:grid;place-items:center;background:#000;border-radius:0;width:100vw!important;height:100vh;aspect-ratio:auto!important}
+.screen:fullscreen canvas{width:min(100vw,calc(100vh * var(--ar,1.7778)));height:auto;max-height:100vh}
+.screen.checker:fullscreen{background:repeating-conic-gradient(#2a2a2a 0 25%,#1a1a1a 0 50%) 0 0/24px 24px}
+.keys{margin-top:10px;font-size:13px;color:var(--mute)}
+.keys summary{cursor:pointer;width:max-content}
+.keys dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:8px 0 0}
+.keys dt{font-weight:600;color:var(--ink)}.keys dd{margin:0}
 .warn{color:#d4441f}
 @media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}.stage{position:static}}
 @media(max-width:600px){.top .btn{width:100%}.formats button{font-size:11px}.styles button{font-size:11px}}
