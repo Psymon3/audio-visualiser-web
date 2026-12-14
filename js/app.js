@@ -55,6 +55,8 @@
     ['shapeTrans', 'Durée de la transition', 0.2, 3, 0.1, 0.8],
     ['shapeSize', 'Taille de la forme', 0.5, 1.6, 0.05, 1],
   ];
+  // Styles qui savent prendre la forme d'un SVG importé
+  const SHAPE_STYLES = ['barres', 'ondes', 'cercles', 'lignes', 'fractales', 'psyche', 'spectro', 'lissajous', 'blob', 'flux'];
   const SECONDS = ['shapeEvery', 'shapeHold', 'shapeTrans', 'fadeIn', 'fadeOut', 'lyrOffset'];
   // Formats d'image : clé, libellé, rapport largeur:hauteur. La définition fixe le petit côté.
   const FORMATS = [
@@ -252,7 +254,7 @@
       AV.shape = AV.prepShape(raw); shapeName = f.name;
       try { localStorage.setItem(SHAPE_STORE, JSON.stringify({ name: f.name, ...AV.shapeToJSON(raw) })); } catch { /* trop gros */ }
       if (P.shapeMode === 'off') P.shapeMode = 'cycle';
-      if (P.style !== 'cercles') { P.style = 'cercles'; A.reset(); }
+      if (!SHAPE_STYLES.includes(P.style)) { P.style = 'cercles'; A.reset(); }
       persist(); syncUI(); status('');
     } catch (err) { status(`SVG inutilisable : ${(err && err.message) || err}.`, true); }
   }
@@ -274,12 +276,20 @@
     $('#shapebox').classList.toggle('hide', !AV.shape);
     if (AV.shape && shownShape !== AV.shape) { shownShape = AV.shape; $('#shapeprev path').setAttribute('d', shapePath(AV.shape)); }
     $('#shapename').textContent = shapeName;
-    $('#shapesliders').classList.toggle('hide', !AV.shape || P.shapeMode === 'off' || P.shapeMode === 'always');
+    const timed = !!AV.shape && (P.shapeMode === 'cycle' || P.shapeMode === 'bass');
+    for (const k of ['shapeEvery', 'shapeHold', 'shapeTrans']) show(k, timed);
+    show('shapeSize', !!AV.shape && P.shapeMode !== 'off');
+    const desc = {
+      barres: 'Les barres s\'alignent le long du contour.', ondes: 'L\'onde et le spectre s\'enroulent autour du contour.',
+      cercles: 'Les rayons se posent sur le contour.', lignes: 'Le paysage devient un tunnel de formes emboîtées.',
+      fractales: 'Les arbres poussent depuis le contour.', psyche: 'L\'anneau central prend la forme ; la rétroaction en fait un tunnel.',
+      spectro: 'La forme sert de pochoir au spectrogramme.', lissajous: 'Le repère prend la forme et la figure épouse sa silhouette.',
+      blob: 'Les contours du blob se posent sur la forme.', flux: 'Les particules dessinent la forme.',
+    }[P.style] || '';
+    const mode = { bass: 'Elle apparaît sur un coup de basse marqué, au plus une fois par intervalle.', cycle: 'Elle apparaît à intervalle régulier, puis s\'efface.', always: 'Elle reste en permanence.' }[P.shapeMode];
     $('#shapehint').textContent = !AV.shape
-      ? "Importez un SVG (logo, silhouette, pictogramme) : le style Cercles reprendra sa forme de temps en temps."
-      : P.style !== 'cercles' ? 'La forme s\'applique au style Cercles.'
-      : P.shapeMode === 'bass' ? "Le cercle prend la forme sur un coup de basse marqué, au plus une fois par intervalle."
-      : P.shapeMode === 'cycle' ? 'Le cercle prend la forme à intervalle régulier, puis revient.' : '';
+      ? 'Importez un SVG (logo, silhouette, pictogramme) : le visualiseur prendra sa forme de temps en temps.'
+      : mode ? `${desc} ${mode}` : 'Forme désactivée.';
   }
 
 
@@ -372,7 +382,7 @@
     sectionOf('#coverfile').classList.toggle('hide', !COVER_STYLES.includes(st));
     show('coverShape', !!AV.cover); $('#coversliders').classList.toggle('hide', !AV.cover);
     // Forme SVG : propre au style Cercles ; le mode n'a de sens qu'avec une forme chargée
-    sectionOf('#svgfile').classList.toggle('hide', st !== 'cercles');
+    sectionOf('#svgfile').classList.toggle('hide', !SHAPE_STYLES.includes(st));
     show('shapeMode', !!AV.shape);
     // Effets qui peignent le fond : sans objet en WebM transparent
     for (const k of ['fxGrain', 'fxVignette', 'fxScan']) show(k, !clear);
