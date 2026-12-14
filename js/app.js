@@ -28,11 +28,11 @@
     ['sens', 'Sensibilité', 0.3, 3, 0.05, 1.2],
     ['smooth', 'Lissage', 0, 0.95, 0.01, 0.6],
     ['react', 'Réaction aux basses', 0, 2, 0.05, 1],
-    ['count', 'Densité (barres, rayons)', 16, 192, 4, 72],
+    ['count', 'Densité', 16, 192, 4, 72],
     ['thick', 'Épaisseur', 0.5, 4, 0.1, 1.5],
     ['glow', 'Lueur', 0, 2, 0.05, 0.7],
     ['spin', 'Rotation', -1, 1, 0.05, 0.15],
-    ['sym', 'Branches (fractales, psyché)', 3, 12, 1, 6],
+    ['sym', 'Branches', 3, 12, 1, 6],
   ];
   const BG_SLIDERS = [['bgMotion', 'Mouvement de l\'image de fond', 0, 1, 0.05, 0.5]];
   const COVER_SLIDERS = [['coverSize', 'Taille de l\'image', 0.5, 1.6, 0.05, 1]];
@@ -352,7 +352,44 @@
     if (!r[P.codec]) { P.codec = 'avc'; persist(); }
     syncUI();
   });
+  // ---------- Réglages affichés seulement quand ils ont un effet ----------
+  const COVER_STYLES = ['cercles', 'fractales', 'psyche', 'blob', 'flux'];
+  const USES = {                     // styles qui utilisent chaque réglage du panneau Rendu
+    count: ['barres', 'ondes', 'cercles', 'lignes', 'psyche', 'spectro', 'blob', 'flux'],
+    spin: ['cercles', 'fractales', 'psyche', 'lissajous', 'blob'],
+    sym: ['fractales', 'psyche'],
+    mirror: ['barres', 'ondes', 'spectro'],
+    react: ['cercles', 'fractales', 'psyche', 'lissajous', 'blob', 'flux'],
+  };
+  const field = k => { const el = document.querySelector(`[data-k="${k}"]`); return el && el.closest('label'); };
+  const show = (k, on) => { const el = field(k); if (el) el.classList.toggle('hide', !on); };
+  const sectionOf = sel => $(sel).closest('section');
+  function syncVisibility() {
+    const st = P.style, clear = P.codec === 'vp9a';
+    for (const k of ['count', 'spin', 'sym', 'mirror']) show(k, USES[k].includes(st));
+    show('react', USES.react.includes(st) || P.bgMode === 'grad' || (P.bgMode === 'image' && +P.bgMotion > 0));
+    // Image centrale : seulement pour les styles qui l'affichent ; réglages seulement si une image est chargée
+    sectionOf('#coverfile').classList.toggle('hide', !COVER_STYLES.includes(st));
+    show('coverShape', !!AV.cover); $('#coversliders').classList.toggle('hide', !AV.cover);
+    // Forme SVG : propre au style Cercles ; le mode n'a de sens qu'avec une forme chargée
+    sectionOf('#svgfile').classList.toggle('hide', st !== 'cercles');
+    show('shapeMode', !!AV.shape);
+    // Effets qui peignent le fond : sans objet en WebM transparent
+    for (const k of ['fxGrain', 'fxVignette', 'fxScan']) show(k, !clear);
+    // Texte : police, couleur et réaction seulement s'il y a un titre affiché (la police sert aussi aux paroles)
+    const hasText = !!(P.title || P.sub) && P.textPos !== 'none', hasLyr = !!AV.lyrics && P.lyrPos !== 'none';
+    show('textPos', !!(P.title || P.sub));
+    show('textColor', hasText); show('textReact', hasText);
+    show('font', hasText || hasLyr);
+    // Paroles : réglages seulement avec un fichier chargé
+    show('lyrPos', !!AV.lyrics);
+    $('#lyrsliders').classList.toggle('hide', !hasLyr);
+    // Export
+    $('#todisk').closest('label').classList.toggle('hide', !diskOK);
+  }
+
   function syncExtras() {
+    syncVisibility();
     $('#bgsliders').classList.toggle('hide', P.bgMode !== 'image');
     $('#coverbox').classList.toggle('hide', !AV.cover);
     if (AV.cover) { $('#coverthumb').src = coverURL; $('#covername').textContent = coverName; }
@@ -365,8 +402,7 @@
       : P.codec === 'hevc' ? 'HEVC : environ 30 % plus léger que le H.264 à qualité égale. Lu par la plupart des appareils récents.'
       : P.codec === 'av1' ? 'AV1 : le plus compact ; encodage plus lent, lu par les navigateurs et appareils récents.' : '';
     $('#export').textContent = `Exporter en ${C.ext.toUpperCase()}`;
-    $('#todisk').disabled = !diskOK;
-    $('#todisk').closest('label').title = diskOK ? 'La vidéo est écrite au fur et à mesure dans le fichier choisi : aucune limite de mémoire (longs morceaux, 4K).' : 'Non disponible dans ce navigateur (Chrome ou Edge requis).';
+    $('#todisk').closest('label').title = 'La vidéo est écrite au fur et à mesure dans le fichier choisi : aucune limite de mémoire (longs morceaux, 4K).';
     screen.classList.toggle('checker', P.codec === 'vp9a');
   }
 

@@ -28,6 +28,7 @@ Pour servir le dossier en local si vous préférez : `npx http-server .` puis ht
 - **Codecs** : H.264 (MP4), HEVC et AV1 (MP4, quand le navigateur sait les encoder ; les options indisponibles sont grisées), et **WebM VP9 transparent** : couche alpha encodée comme une seconde piste VP9 rangée dans les BlockAdditions (comme ffmpeg), audio Opus, aperçu sur damier. À superposer dans un logiciel de montage.
 - **Écriture directe dans un fichier** (Chrome, Edge) : la vidéo est écrite au fur et à mesure dans le fichier choisi, sans limite de mémoire.
 - **Rendu en arrière-plan** : l'analyse, le dessin (OffscreenCanvas) et l'encodage tournent dans un Worker, l'interface reste fluide. Si le Worker ne peut pas démarrer (page ouverte en `file://`), l'export se fait dans la page, avec le même résultat.
+- **Panneau épuré** : un réglage n'apparaît que s'il a un effet : Densité, Rotation, Branches, Miroir et Réaction aux basses selon le style choisi ; la section Image centrale pour les styles qui l'affichent, la section Forme SVG pour Cercles ; les options de l'image, de la forme et des paroles une fois le fichier importé ; police, couleur et réaction du texte s'il y a un titre ; grain, vignette et balayage hors export transparent.
 - **Ergonomie** : plein écran (bouton sur l'aperçu ou touche F), bouton « Réinitialiser » par section, raccourcis clavier (Espace, ← → par 5 s, Maj + ← → par 1 s, Début, 1 … 9 et 0 pour les styles).
 
 ## Comment marche l'export
