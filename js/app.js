@@ -72,7 +72,7 @@
   const DEF = {
     style: 'barres', pal: 0, c1: '#ff5a36', c2: '#ffb03a', c3: '#ffe9b0', bg: '#140906', bgMode: 'grad',
     mirror: false, title: '', sub: '', textPos: 'bl', progress: true,
-    res: '1920x1080', fmt: '169', scale: '1080', fps: '30', q: 'high', range: 'all',
+    res: '1920x1080', fmt: '169', scale: '1080', fps: '30', q: 'high', range: 'all', cutA: 0, cutB: 30,
     shapeMode: 'cycle', refCols: null, refCombo: 0, refThumb: '',
   };
   SLIDERS.concat(SHAPE_SLIDERS).forEach(s => { DEF[s[0]] = s[5]; });
@@ -85,6 +85,7 @@
     if (hit) [P.fmt, P.scale] = hit; else P.fmt = 'custom';
   }
   { const [w, h] = legalSize(...P.res.split('x')); P.res = `${w}x${h}`; }
+  if (/^\d+$/.test(P.range)) { P.cutA = 0; P.cutB = +P.range; P.range = 'cut'; }   // anciens choix 15 / 30 / 60 s
   const persist = () => { try { localStorage.setItem(STORE, JSON.stringify(P)); } catch { /* ignoré */ } };
 
   // ---------- Construction de l'interface ----------
@@ -124,7 +125,7 @@
       fmtNote = `Rapport ${Math.max(w, h) / d > 32 ? (w >= h ? `${(w / h).toFixed(2).replace('.', ',')}:1` : `1:${(h / w).toFixed(2).replace('.', ',')}`) : `${w / d}:${h / d}`}` + (P.fmt === 'story' ? ', texte remonté hors des zones couvertes par l\'interface (Instagram, TikTok).' : '.');
     }
     $('#fmthint').textContent = fmtNote; $('#fmthint').classList.toggle('warn', fmtWarn);
-    syncMedia();
+    syncMedia(); syncCut();
     $('#rate').textContent = `${w}×${h}, ${P.fps} img/s, environ ${(AV.bitrateFor(w, h, +P.fps, P.q) / 1e6).toFixed(1)} Mb/s.`;
     fit();
   }
@@ -254,6 +255,86 @@
   const fmtT = s => { s = Math.max(0, s); return `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; };
   const curTime = () => playing ? Math.min(au.dur, actx.currentTime - t0) : off;
 
+  // ---------- Extrait (découpe début → fin) ----------
+  // Saisie souple : « 1:30 », « 1:30.5 », « 1m30 », « 1min30s », « 1'30 », « 90 », « 90,5 s », « 1:02:03 ».
+  function parseTime(str) {
+    const v = String(str).trim().toLowerCase().replace(/,/g, '.').replace(/\s+/g, '');
+    if (!v) return NaN;
+    let m;
+    if ((m = v.match(/^(\d+(?:\.\d+)?)(?:s|sec)?$/))) return +m[1];
+    if ((m = v.match(/^(\d+):(\d{1,2}(?:\.\d+)?)$/)) && +m[2] < 60) return +m[1] * 60 + +m[2];
+    if ((m = v.match(/^(\d+):(\d{1,2}):(\d{1,2}(?:\.\d+)?)$/)) && +m[2] < 60 && +m[3] < 60) return +m[1] * 3600 + +m[2] * 60 + +m[3];
+    if ((m = v.match(/^(\d+)(?:m|mn|min|')(?:(\d{1,2}(?:\.\d+)?)(?:s|sec|")?)?$/)) && !(+m[2] >= 60)) return +m[1] * 60 + (+m[2] || 0);
+    return NaN;
+  }
+  // m:ss, avec les dixièmes seulement s'il y en a.
+  const fmtCut = s => {
+    s = Math.max(0, Math.round(s * 10) / 10);
+    const sec = s % 60, whole = Math.abs(sec - Math.round(sec)) < 1e-6;
+    return `${Math.floor(s / 60)}:${(whole ? String(Math.round(sec)) : sec.toFixed(1)).padStart(whole ? 2 : 4, '0')}`;
+  };
+  // Durée lisible : « 25 s », « 5,5 s », « 1 min 25 s ».
+  const fmtLen = d => {
+    d = Math.round(d * 10) / 10;
+    const m = Math.floor(d / 60), r = Math.round((d - m * 60) * 10) / 10, sec = `${String(r).replace('.', ',')} s`;
+    return m ? `${m} min${r ? ' ' + sec : ''}` : sec;
+  };
+  const MIN_CUT = 0.5;
+  let cutErr = '', cutStop = null;
+  // Vérifie l'extrait ; renvoie [début, fin] valides ou null.
+  function cutRange() {
+    cutErr = '';
+    const a = +P.cutA, b = +P.cutB, dur = au ? au.dur : Infinity;
+    if (!Number.isFinite(a) || !Number.isFinite(b)) cutErr = 'Temps illisible. Écrivez par exemple 1:30 ou 90.';
+    else if (a >= dur) cutErr = `Le début dépasse la fin du morceau (${fmtCut(dur)}).`;
+    else if (b > dur + 0.05) cutErr = `La fin dépasse la durée du morceau (${fmtCut(dur)}).`;
+    else if (b - a < MIN_CUT) cutErr = b <= a ? 'La fin doit venir après le début.' : 'Extrait trop court (une demi-seconde au minimum).';
+    return cutErr ? null : [a, Math.min(b, dur)];
+  }
+  // Bornes de l'export : [début, fin] du morceau ou de l'extrait ; null si l'extrait est invalide.
+  const exportRange = () => P.range === 'cut' ? cutRange() : [0, au.dur];
+  function syncCut() {
+    const on = P.range === 'cut';
+    $('#cut').classList.toggle('hide', !on);
+    const r = on ? cutRange() : null;
+    for (const [id, k] of [['#cutA', 'cutA'], ['#cutB', 'cutB']]) {
+      const el = $(id);
+      if (document.activeElement !== el) el.value = Number.isFinite(+P[k]) ? fmtCut(+P[k]) : el.value;
+      const badA = !Number.isFinite(+P.cutA) || +P.cutA >= (au ? au.dur : Infinity);
+      el.setAttribute('aria-invalid', String(on && !r && (k === 'cutA' ? badA : !badA)));
+    }
+    $('#cuthint').textContent = !on ? '' : r ? `Extrait de ${fmtLen(r[1] - r[0])}${au ? ` (morceau : ${fmtCut(au.dur)})` : ''}. Saisie en minutes:secondes (1:30) ou en secondes (90).` : cutErr;
+    $('#cuthint').classList.toggle('warn', on && !r);
+    $('#cutplay').disabled = !on || !r || !au;
+    if (!exporting) $('#export').disabled = !AV.exportSupported() || (on && !r);
+    const seg = $('#seg');
+    seg.classList.toggle('hide', !on || !r || !au);
+    if (on && r && au) { seg.style.left = `${r[0] / au.dur * 100}%`; seg.style.width = `${(r[1] - r[0]) / au.dur * 100}%`; }
+  }
+  function setCut(k, raw) {
+    const v = parseTime(raw);
+    P[k] = Number.isFinite(v) ? Math.round(v * 10) / 10 : NaN;
+    persist(); syncCut();
+  }
+  for (const [id, k] of [['#cutA', 'cutA'], ['#cutB', 'cutB']]) {
+    const el = $(id);
+    el.addEventListener('input', () => setCut(k, el.value));
+    el.addEventListener('change', () => { setCut(k, el.value); if (Number.isFinite(+P[k])) el.value = fmtCut(+P[k]); });
+    el.addEventListener('keydown', e => { if (e.key === 'Enter') el.blur(); });
+    el.addEventListener('blur', () => { if (Number.isFinite(+P[k])) el.value = fmtCut(+P[k]); });
+  }
+  $('#cutAnow').addEventListener('click', () => { if (!au) return; P.cutA = Math.round(curTime() * 10) / 10; if (!(P.cutB - P.cutA >= MIN_CUT)) P.cutB = Math.min(au.dur, P.cutA + 30); persist(); syncCut(); });
+  $('#cutBnow').addEventListener('click', () => { if (!au) return; P.cutB = Math.round(curTime() * 10) / 10; persist(); syncCut(); });
+  document.querySelectorAll('[data-len]').forEach(b => b.addEventListener('click', () => {
+    const a = Number.isFinite(+P.cutA) ? +P.cutA : 0;
+    P.cutA = a; P.cutB = au ? Math.min(au.dur, a + +b.dataset.len) : a + +b.dataset.len;
+    persist(); syncCut();
+  }));
+  $('#cutplay').addEventListener('click', () => {
+    const r = cutRange(); if (!au || !r) return;
+    seekTo(r[0]); cutStop = r[1]; play();
+  });
+
   function setAudio(buf, name, isDemo) {
     pause(); off = 0;
     const ch = Array.from({ length: buf.numberOfChannels }, (_, i) => buf.getChannelData(i));
@@ -262,7 +343,10 @@
     let peak = 1e-4;
     for (let i = 0; i < mono.length; i++) { const v = Math.abs(mono[i]); if (v > peak) peak = v; }
     au = { buf, ch, mono, sr: buf.sampleRate, dur: buf.duration, name, gain: Math.min(8, 0.9 / peak) };
-    A.reset();
+    A.reset(); cutStop = null;
+    if (+P.cutB > au.dur) P.cutB = Math.round(au.dur * 10) / 10;   // extrait ramené dans le nouveau morceau
+    if (!(+P.cutB - +P.cutA >= MIN_CUT)) { P.cutA = 0; P.cutB = Math.round(Math.min(au.dur, 30) * 10) / 10; }
+    syncCut();
     $('#tdur').textContent = fmtT(au.dur);
     $('#track').textContent = isDemo
       ? `Démo intégrée : ${Math.round(au.dur)} s générées dans le navigateur. Importez votre son ou déposez-le sur l'écran.`
@@ -290,6 +374,7 @@
     src.start(0, off); t0 = c.currentTime - off; playing = true; playIcon();
   }
   function pause() {
+    cutStop = null;
     if (!playing) return;
     off = curTime(); try { src.stop(); } catch { /* déjà arrêté */ }
     src = null; playing = false; playIcon();
@@ -373,9 +458,13 @@
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     if (au && !exporting) {
       let t = curTime();
+      if (playing && cutStop !== null && t >= cutStop) { pause(); off = t; }   // fin de l'écoute de l'extrait
       if (playing && t >= au.dur) { pause(); off = au.dur; t = au.dur; }
       A.step(au, t, playing ? dt : 1 / 60, playing);
-      AV.render(vctx, view.width, view.height, A, au, t, au.dur, surf);
+      // En mode extrait, la barre de progression suit l'extrait, comme dans la vidéo exportée.
+      const r = P.range === 'cut' ? cutRange() : null;
+      if (r) AV.render(vctx, view.width, view.height, A, au, t, r[1] - r[0], surf, r[0]);
+      else AV.render(vctx, view.width, view.height, A, au, t, au.dur, surf);
       $('#tcur').textContent = fmtT(t);
       if (!seeking) $('#seek').value = Math.round(t / au.dur * 1000);
     }
@@ -397,14 +486,16 @@
     if (!au || exporting) return;
     pause();
     const [W, H] = dims(), fps = +P.fps;
-    const end = P.range === 'all' ? au.dur : Math.min(au.dur, +P.range);
+    const r = exportRange();
+    if (!r) { syncCut(); status(cutErr, true); return; }
+    const [start, end] = r;
     exporting = true; cancelled = false;
     $('#export').disabled = true; $('#prog').classList.remove('hide'); $('#result').classList.add('hide');
     status('');
     try { await document.fonts.ready; } catch { /* polices facultatives */ }
     try {
       const { blob, info } = await AV.exportMp4({
-        au, W, H, fps, q: P.q, end,
+        au, W, H, fps, q: P.q, start, end,
         isCancelled: () => cancelled,
         onProgress: (i, total, p) => {
           $('#progbar').style.width = `${(i / total * 100).toFixed(1)}%`;
@@ -412,7 +503,7 @@
         },
       });
       lastBlob = blob;
-      lastName = `${(P.title || au.name.replace(/\.[^.]+$/, '') || 'visualiseur').replace(/[^\w\- àâçéèêëîïôûùüÿœ]/gi, '').trim() || 'visualiseur'}_${W}x${H}_${fps}fps.mp4`;
+      lastName = `${(P.title || au.name.replace(/\.[^.]+$/, '') || 'visualiseur').replace(/[^\w\- àâçéèêëîïôûùüÿœ]/gi, '').trim() || 'visualiseur'}${P.range === 'cut' ? `_${fmtCut(start).replace(':', 'm')}-${fmtCut(end).replace(':', 'm')}` : ''}_${W}x${H}_${fps}fps.mp4`;
       if (outURL) URL.revokeObjectURL(outURL);
       outURL = URL.createObjectURL(blob);
       $('#out').src = outURL;
@@ -422,7 +513,7 @@
     } catch (e) {
       status(e && e.message === 'cancel' ? 'Export annulé.' : `Échec de l'export : ${(e && e.message) || e}`, !(e && e.message === 'cancel'));
     } finally {
-      exporting = false; $('#export').disabled = !AV.exportSupported(); $('#prog').classList.add('hide');
+      exporting = false; $('#prog').classList.add('hide'); syncCut();
     }
   });
   $('#cancel').addEventListener('click', () => { cancelled = true; });
