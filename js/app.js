@@ -58,6 +58,7 @@
     ['shapeHold', 'Durée sur la forme', 0.5, 10, 0.1, 2.5],
     ['shapeTrans', 'Durée de la transition', 0.2, 3, 0.1, 0.8],
     ['shapeSize', 'Taille de la forme', 0.5, 1.6, 0.05, 1],
+    ['shapeClarity', 'Lisibilité de la forme', 0, 1, 0.05, 0.7],
   ];
   // Styles qui savent prendre la forme d'un SVG importé
   const SHAPE_STYLES = ['barres', 'ondes', 'cercles', 'lignes', 'fractales', 'psyche', 'spectro', 'lissajous', 'blob', 'flux', 'anneau'];
@@ -127,7 +128,7 @@
   $('#palettes').innerHTML = PALETTES.map((p, i) =>
     `<button type="button" data-pal="${i}" title="${p.n}" aria-label="Palette ${p.n}" aria-pressed="false" style="background:${p.bg}">${p.c.map(c => `<span style="background:${c}"></span>`).join('')}</button>`).join('');
   const sliderHTML = list => list.map(([k, l, mn, mx, st]) =>
-    `<label class="field"><span>${l}</span><output id="o-${k}"></output><input type="range" data-k="${k}" min="${mn}" max="${mx}" step="${st}"></label>`).join('');
+    `<label class="field" for="r-${k}"><span>${l}</span><output id="o-${k}" for="r-${k}"></output><input type="range" id="r-${k}" data-k="${k}" min="${mn}" max="${mx}" step="${st}"></label>`).join('');
   $('#sliders').innerHTML = sliderHTML(SLIDERS);
   $('#formats').innerHTML = FORMATS.map(([k, l, rw, rh]) => {
     const iw = rw ? Math.round(22 * Math.min(1, rw / rh)) : 18, ih = rw ? Math.round(22 * Math.min(1, rh / rw)) : 18;
@@ -150,7 +151,7 @@
   const fmtVal = (k, v) => k === 'count' || k === 'sym' ? String(v)
     : k === 'lyrOffset' ? `${+v > 0 ? '+' : ''}${(+v).toFixed(1)} s`
     : k === 'fadeIn' || k === 'fadeOut' ? (+v ? `${(+v).toFixed(1)} s` : 'aucun')
-    : k === 'logoSize' || k === 'logoOpacity' ? `${Math.round(+v * 100)} %`
+    : k === 'logoSize' || k === 'logoOpacity' || k === 'shapeClarity' || k === 'bgDim' ? `${Math.round(+v * 100)} %`
     : k === 'progSize' ? `× ${(+v).toFixed(2).replace('.', ',')}`
     : SECONDS.includes(k) ? `${(+v).toFixed(1)} s` : (+v).toFixed(2);
   function syncUI() {
@@ -358,6 +359,7 @@
     const timed = !!AV.shape && (P.shapeMode === 'cycle' || P.shapeMode === 'bass');
     for (const k of ['shapeEvery', 'shapeHold', 'shapeTrans']) show(k, timed);
     show('shapeSize', !!AV.shape && P.shapeMode !== 'off');
+    show('shapeClarity', !!AV.shape && P.shapeMode !== 'off');
     const desc = {
       barres: 'Les barres s\'alignent le long du contour.', ondes: 'L\'onde et le spectre s\'enroulent autour du contour.',
       cercles: 'Les rayons se posent sur le contour.', lignes: 'Le paysage devient un tunnel de formes emboîtées.',
@@ -549,7 +551,7 @@
     show('seqOrder', on);
     $('#seqsliders').classList.toggle('hide', !on);
     $('#seqpick').classList.toggle('hide', !on);
-    const lab = field('seqEvery'); if (lab) lab.querySelector('span').textContent = P.seqMode === 'music' ? 'Écart minimal' : 'Intervalle';
+    const lab = field('seqEvery'); if (lab) lab.querySelector('span').firstChild.nodeValue = P.seqMode === 'music' ? 'Écart minimal' : 'Intervalle';
     document.querySelectorAll('[data-seq]').forEach(b => b.setAttribute('aria-pressed', P.seqStyles.includes(b.dataset.seq)));
     refreshCuts();
     const times = on && au ? AV.seqTimes(au.dur) : [];
@@ -780,7 +782,7 @@
   fillPresets();
 
   // ---------- Réinitialisation par section ----------
-  document.querySelectorAll('.panel > section').forEach(sec => {
+  document.querySelectorAll('.pane > section').forEach(sec => {
     const h = sec.querySelector('h2'); if (!h) return;
     const b = document.createElement('button'), all = sec.dataset.reset === 'all';
     b.type = 'button'; b.className = 'reset'; b.textContent = all ? 'Tout réinitialiser' : 'Réinitialiser';
@@ -971,7 +973,7 @@
   $('#fs').addEventListener('click', toggleFull);
   document.addEventListener('fullscreenchange', fit);
   document.addEventListener('keydown', e => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
     const tag = e.target.tagName, typing = /INPUT|SELECT|TEXTAREA/.test(tag) && e.target.type !== 'range' && e.target.type !== 'checkbox';
     if (typing) return;
     if (e.code === 'Space' && tag !== 'BUTTON') { e.preventDefault(); playing ? pause() : play(); return; }
@@ -1038,7 +1040,7 @@
   function fit() {
     const [w, h] = dims();
     screen.style.aspectRatio = `${w} / ${h}`;
-    screen.style.width = `min(100%, calc(68vh * ${(w / h).toFixed(4)}))`;
+    screen.style.width = `min(100%, calc(60vh * ${(w / h).toFixed(4)}))`;
     screen.style.setProperty('--ar', (w / h).toFixed(5));
     const full = document.fullscreenElement === screen;
     const r = (full ? view : screen).getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
@@ -1109,6 +1111,7 @@
     }
     exporting = true; cancelled = false;
     $('#export').disabled = true; $('#prog').classList.remove('hide'); $('#result').classList.add('hide');
+    exportTab.dataset.pct = '0 %'; exportTab.classList.add('busy');      // avancement visible depuis les autres onglets
     status('');
     try { await document.fonts.ready; await document.fonts.load(`700 40px "${P.font}"`); await document.fonts.load(`400 40px "${P.font}"`); } catch { /* polices facultatives */ }
     let mode = '';
@@ -1120,6 +1123,7 @@
         isCancelled: () => cancelled,
         onProgress: (i, total, p) => {
           $('#progbar').style.width = `${(i / total * 100).toFixed(1)}%`;
+          exportTab.dataset.pct = `${Math.floor(i / total * 100)} %`;
           $('#progtxt').textContent = `Image ${i} sur ${total} · ${p.speed.toFixed(p.speed < 10 ? 1 : 0)} img/s · reste environ ${fmtT(p.eta)}` +
             (mode === 'worker' ? ' · rendu en arrière-plan' : '');
         },
@@ -1141,6 +1145,7 @@
       status(e && e.message === 'cancel' ? 'Export annulé.' : `Échec de l'export : ${(e && e.message) || e}`, !(e && e.message === 'cancel'));
     } finally {
       exporting = false; $('#prog').classList.add('hide'); syncCut();
+      exportTab.classList.remove('busy');
       if (!playing) bgVideoEl.pause();
     }
   });
@@ -1162,6 +1167,202 @@
     document.body.appendChild(a); a.click(); a.remove();
     if (!url) setTimeout(() => URL.revokeObjectURL(href), 10000);
   }
+
+  // ---------- Onglets du panneau ----------
+  const TAB_STORE = 'av-tab-v1', panel = $('#panel'), tabs = [...document.querySelectorAll('.tabs [role=tab]')], exportTab = $('#tab-export');
+  function selectTab(tab, focus) {
+    tabs.forEach(t => {
+      const on = t === tab;
+      t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1;
+      document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+    });
+    if (focus) tab.focus();
+    panel.scrollTop = 0;
+    const bar = tab.parentElement;
+    if (bar.getBoundingClientRect().top < 0) bar.scrollIntoView({ block: 'start' });   // téléphone : le panneau suit la page
+    if (bar.scrollWidth > bar.clientWidth) bar.scrollLeft = tab.offsetLeft - (bar.clientWidth - tab.offsetWidth) / 2;
+    try { localStorage.setItem(TAB_STORE, tab.id); } catch { /* ignoré */ }
+    hideTip();
+  }
+  tabs.forEach((t, i) => {
+    t.addEventListener('click', () => selectTab(t));
+    t.addEventListener('keydown', e => {
+      const d = { ArrowRight: 1, ArrowLeft: -1, Home: -i, End: tabs.length - 1 - i }[e.key];
+      if (d === undefined) return;
+      e.preventDefault(); selectTab(tabs[(i + d + tabs.length) % tabs.length], true);
+    });
+  });
+
+  // ---------- Infobulles ----------
+  // Un « ? » à côté de chaque réglage : survol, clic (écrans tactiles) ou focus clavier sur le réglage
+  // affichent une bulle qui explique ce qu'il fait. Clé : data-k du réglage, ou #id pour les fichiers.
+  const TIPS = {
+    sens: 'Amplifie ou atténue la réaction au volume. Montez-la pour un morceau calme ou mixé bas, baissez-la si tout sature en permanence.',
+    smooth: 'Adoucit les mouvements : vers 0, le visualiseur suit chaque variation du son (nerveux) ; vers le maximum, il retombe lentement (fluide). Allonge aussi les traînées du style Psyché.',
+    react: 'Force des pulsations sur les basses : taille du disque central, de la pochette, des formes et du halo de fond, poussée des particules.',
+    count: 'Nombre de bandes de fréquence dessinées : plus de barres, de rayons ou de particules. Une densité élevée donne un rendu plus fin mais plus chargé.',
+    thick: 'Épaisseur des traits, des barres, des contours et des particules.',
+    glow: 'Halo lumineux flou autour de tout ce qui est dessiné. À 0, le rendu est net et mat.',
+    spin: 'Vitesse et sens de rotation des styles circulaires (Cercles, Fractales, Psyché, Lissajous, Blob). Valeur négative : sens inverse ; 0 : immobile.',
+    sym: 'Nombre de branches symétriques des Fractales et de facettes du kaléidoscope Psyché.',
+    mirror: 'Dessin symétrique : barres et ondes de part et d\'autre de la ligne centrale, spectrogramme avec les graves au milieu.',
+    beatSrc: 'Ce qui déclenche les effets. « Attaques » : les coups de basse détectés au fil du son. « Tempo » : une pulsation régulière calculée sur tout le morceau (BPM), idéale quand le tempo est stable.',
+    beatDiv: 'Avec le tempo : déclencher les effets deux fois par temps, à chaque temps, un temps sur deux ou une fois par mesure de 4 temps.',
+    fxShake: 'Secoue l\'image (déplacement et légère rotation) à chaque temps fort.',
+    fxZoom: 'Petit coup de zoom de la caméra à chaque temps fort.',
+    fxFlash: 'Illumine brièvement l\'image dans la couleur 3 à chaque temps fort.',
+    fxChroma: 'Décale des copies rouge et cyan du dessin, comme un objectif imparfait ; l\'écart grandit sur les temps forts.',
+    fxGrain: 'Grain de pellicule animé par-dessus l\'image.',
+    fxVignette: 'Assombrit progressivement les bords et les coins de l\'image.',
+    fxScan: 'Fines lignes horizontales par-dessus l\'image, comme sur un vieil écran cathodique.',
+    '#svgfile': 'Un dessin vectoriel simple : logo, silhouette, pictogramme. Seuls ses contours servent, pas ses couleurs. Le visualiseur prend cette forme de temps en temps.',
+    shapeMode: 'Quand le visualiseur prend la forme. « Périodique » : à intervalle régulier. « Sur les basses » : sur un coup de basse marqué. « Permanent » : tout le temps. « Désactivé » : jamais.',
+    shapeEvery: 'Temps entre deux apparitions de la forme. En mode « Sur les basses », c\'est un écart minimal : la forme attend ensuite un coup de basse.',
+    shapeHold: 'Combien de temps la forme reste affichée avant que le visualiseur reprenne son dessin habituel.',
+    shapeTrans: 'Durée du passage du dessin habituel à la forme, et du retour.',
+    shapeSize: 'Taille de la forme à l\'écran.',
+    shapeClarity: 'Calme le visualiseur pendant que la forme est affichée, pour qu\'elle reste bien reconnaissable : contour net et contrasté, amplitude et rotation réduites, secousse, zoom, éclair et aberration atténués. À 0, rien ne change.',
+    seqMode: 'Passer automatiquement d\'un style à l\'autre, avec un fondu enchaîné. « Sur la musique » : aux changements de partie du morceau. « Régulier » : à intervalle fixe.',
+    seqOrder: 'Parcourir les styles choisis dans l\'ordre de la liste, ou au hasard.',
+    seqEvery: 'Mode régulier : durée de chaque style. Mode « Sur la musique » : écart minimal entre deux changements, pour qu\'ils ne s\'enchaînent pas trop vite.',
+    seqFade: 'Durée du fondu enchaîné entre deux styles.',
+    c1: 'Couleur des graves et du début des dégradés.',
+    c2: 'Couleur des médiums, au milieu des dégradés.',
+    c3: 'Couleur des aigus et de la fin des dégradés. Elle sert aussi à l\'éclair.',
+    bg: 'Couleur du fond de la vidéo. Elle sert aussi à assombrir une image ou une vidéo de fond.',
+    bgMode: '« Uni » : la couleur de fond seule. « Halo réactif » : une lueur centrale qui pulse avec les basses. « Image » ou « Vidéo en boucle » : le fichier choisi à côté.',
+    '#bgfile': 'Une photo ou une courte vidéo (MP4, WebM…) placée derrière le visualiseur. Une vidéo plus courte que le morceau tourne en boucle.',
+    bgMotion: 'Mouvement lent de l\'image ou de la vidéo de fond (zoom et panoramique), avec une légère pulsation sur les basses.',
+    bgDim: 'Voile de la couleur de fond posé sur l\'image ou la vidéo, pour que le visualiseur ressorte mieux.',
+    '#reffile': 'Une photo dont les couleurs dominantes deviennent la palette du visualiseur. « Autre combinaison » propose un autre agencement de ces couleurs.',
+    '#coverfile': 'Pochette ou logo affiché au centre des styles circulaires, qui pulse avec les basses. La pochette intégrée au fichier audio est reprise automatiquement.',
+    coverShape: 'Découpe de l\'image centrale : disque ou carré aux coins arrondis.',
+    coverSize: 'Taille de l\'image centrale par rapport au visualiseur.',
+    '#logofile': 'Logo ou filigrane posé dans un coin pendant toute la vidéo. Un PNG transparent ou un SVG donne le meilleur résultat.',
+    logoPos: 'Coin où placer le logo. Le titre et la progression se décalent pour ne pas le chevaucher.',
+    logoSize: 'Taille du logo : son plus grand côté, en pourcentage du petit côté de la vidéo.',
+    logoOpacity: 'Opacité du logo : baissez-la pour un filigrane discret.',
+    title: 'Titre affiché dans la vidéo. Il est rempli avec les tags du fichier audio tant que vous ne le modifiez pas.',
+    sub: 'Ligne sous le titre, en général l\'artiste. Remplie elle aussi depuis les tags.',
+    textPos: 'Emplacement du titre et du sous-titre dans l\'image.',
+    font: 'Police du titre et des paroles. Toutes les polices sont intégrées à l\'application.',
+    textColor: '« Automatique » : blanc ou noir selon le fond. Sinon, une des trois couleurs de la palette.',
+    textReact: 'Fait légèrement grossir le texte sur les basses et les temps forts.',
+    progBar: 'Barre de progression incrustée : une simple ligne, ou la forme d\'onde du morceau qui se remplit au fil de la lecture.',
+    progTime: 'Minuteur incrusté à côté de la barre : temps écoulé, écoulé et durée totale, ou temps restant.',
+    progPos: 'Barre et minuteur en haut ou en bas de l\'image.',
+    progRef: 'Pour un extrait : la barre part de zéro au début de l\'extrait, ou montre la position dans le morceau entier.',
+    progSize: 'Taille de la barre et du minuteur.',
+    '#lyrfile': 'Fichier de paroles synchronisées : .lrc (avec ou sans minutage mot à mot), .srt ou .vtt.',
+    lyrPos: 'Emplacement des paroles dans l\'image, ou les masquer sans retirer le fichier.',
+    lyrMode: '« Ligne par ligne » : la ligne en cours et la suivante. « Karaoké » : chaque mot se colore au moment où il est chanté (minutage du fichier s\'il existe, sinon estimé).',
+    lyrSize: 'Taille du texte des paroles.',
+    lyrOffset: 'Décale toutes les paroles si elles ne tombent pas avec le chant. Valeur positive : elles arrivent plus tard ; négative : plus tôt.',
+    scale: 'Définition : nombre de pixels du petit côté (1080p = 1080 px). Plus haut : plus net, mais export plus long et fichier plus lourd.',
+    '#fw': 'Largeur exacte en pixels. La modifier passe en format libre.',
+    '#fh': 'Hauteur exacte en pixels. La modifier passe en format libre.',
+    codec: 'H.264 : lisible partout. HEVC et AV1 : fichiers plus légers, mais moins compatibles. WebM transparent : garde la transparence, pour incruster le visualiseur dans un montage.',
+    mblur: 'Mélange plusieurs sous-images par image pour adoucir les mouvements rapides. Multiplie d\'autant la durée de l\'export.',
+    fps: 'Images par seconde : 24 pour un rendu cinéma, 30 en standard, 60 très fluide (export deux fois plus long qu\'en 30).',
+    q: 'Débit de la vidéo. « Maximale » donne le fichier le plus net et le plus lourd.',
+    range: 'Exporter tout le morceau, ou seulement un extrait dont vous choisissez le début et la fin, pratique pour les réseaux sociaux.',
+    fadeIn: 'Fondu au début de la vidéo, depuis la couleur de fond (ou la transparence). Le son monte en même temps.',
+    fadeOut: 'Fondu à la fin de la vidéo, vers la couleur de fond (ou la transparence). Le son baisse en même temps.',
+    toDisk: 'Écrit la vidéo directement dans un fichier pendant l\'export au lieu de la garder en mémoire : utile pour les exports longs ou en 4K.',
+  };
+  const STYLE_TIPS = {
+    barres: 'Barres de spectre, des graves à gauche aux aigus à droite, avec chapeaux de crête et reflet.',
+    ondes: 'Oscilloscope des canaux gauche et droit sur une silhouette du spectre.',
+    cercles: 'Rayons autour d\'un disque qui pulse avec les basses, image centrale au milieu.',
+    lignes: 'Paysage de lignes : l\'historique du spectre défile vers l\'horizon.',
+    fractales: 'Arbres fractals symétriques : les basses font la taille, les médiums l\'ouverture, les aigus le feuillage.',
+    psyche: 'Kaléidoscope du spectre dans un tunnel de rétroaction aux couleurs changeantes.',
+    spectro: 'Spectrogramme qui défile : 12 secondes d\'historique, graves en bas.',
+    lissajous: 'Goniomètre : canal gauche contre canal droit. Un son mono donne un trait, un son stéréo large un nuage.',
+    blob: 'Trois contours liquides emboîtés, déformés par le spectre.',
+    flux: 'Milliers de particules portées par des courants ; chacune réagit à sa bande de fréquence.',
+    anneau: 'Spectre en miroir autour de la pochette, en trois couches décalées comme un écho. Sans image, un disque vinyle tourne au centre.',
+  };
+  const tipBox = document.createElement('div');
+  tipBox.id = 'tipbox'; tipBox.setAttribute('role', 'tooltip');
+  document.body.appendChild(tipBox);
+  let tipFor = null, tipPinned = false, tipTimer = 0;
+  function showTip(anchor, text) {
+    clearTimeout(tipTimer);
+    tipBox.textContent = text; tipBox.classList.add('show');
+    document.querySelectorAll('.tip.on').forEach(x => x.classList.remove('on'));
+    if (anchor.classList.contains('tip')) anchor.classList.add('on');
+    const r = anchor.getBoundingClientRect(), b = tipBox.getBoundingClientRect(), m = 8;
+    let x = r.left + r.width / 2 - b.width / 2, y = r.top - b.height - m;  // au-dessus : le réglage reste visible
+    x = Math.max(m, Math.min(innerWidth - b.width - m, x));
+    if (y < m) y = r.bottom + m;                                          // pas la place au-dessus : dessous
+    tipBox.style.left = `${Math.round(x)}px`; tipBox.style.top = `${Math.round(Math.max(m, y))}px`;
+    tipFor = anchor;
+  }
+  function hideTip() {
+    clearTimeout(tipTimer);
+    tipBox.classList.remove('show'); tipFor = null; tipPinned = false;
+    document.querySelectorAll('.tip.on').forEach(x => x.classList.remove('on'));
+  }
+  // Place le « ? » juste après le libellé du réglage.
+  function addTip(ctrl, text) {
+    const lab = ctrl.closest('label'); if (!lab || lab.querySelector('.tip')) return;
+    const q = document.createElement('span');
+    q.className = 'tip'; q.textContent = '?'; q.setAttribute('aria-hidden', 'true'); q.dataset.tipText = text;
+    const span = lab.querySelector(':scope > span');
+    if (lab.classList.contains('field') && span) span.appendChild(q);
+    else {
+      const txt = [...lab.childNodes].find(nd => nd.nodeType === 3 && nd.nodeValue.trim());
+      if (txt) txt.after(q); else lab.prepend(q);
+    }
+    ctrl.setAttribute('aria-description', text);
+    ctrl._tip = q;
+  }
+  for (const [k, text] of Object.entries(TIPS)) {
+    const ctrl = k[0] === '#' ? $(k) : document.querySelector(`[data-k="${k}"]`);
+    if (ctrl) addTip(ctrl, text);
+  }
+  document.querySelectorAll('[data-style]').forEach(b => { const t = STYLE_TIPS[b.dataset.style]; if (t) { b.dataset.tipText = t; b.setAttribute('aria-description', t); } });
+  // Survol du « ? » : tout de suite ; survol d'un bouton de style : après un court délai.
+  document.addEventListener('pointerover', e => {
+    if (e.pointerType === 'touch') return;
+    const el = e.target.closest('.tip, [data-style]');
+    if (!el || !el.dataset.tipText || el === tipFor) return;
+    clearTimeout(tipTimer);
+    tipPinned = false;
+    if (el.classList.contains('tip')) showTip(el, el.dataset.tipText);
+    else tipTimer = setTimeout(() => showTip(el, el.dataset.tipText), 450);
+  });
+  document.addEventListener('pointerout', e => {
+    const el = e.target.closest('.tip, [data-style]');
+    if (!el || tipPinned || (e.relatedTarget && el.contains(e.relatedTarget))) return;
+    hideTip();
+  });
+  // Clic sur « ? » : bulle épinglée (écrans tactiles). preventDefault évite d'activer le réglage du libellé.
+  document.addEventListener('click', e => {
+    const q = e.target.closest('.tip');
+    if (q) {
+      e.preventDefault(); e.stopPropagation();
+      if (tipFor === q && tipPinned) hideTip(); else { showTip(q, q.dataset.tipText); tipPinned = true; }
+      return;
+    }
+    if (tipPinned) hideTip();
+  }, true);
+  // Clavier : la bulle suit le réglage qui reçoit le focus (pas au clic, pour ne pas gêner la saisie).
+  let viaKeys = false;
+  document.addEventListener('keydown', e => { if (e.key === 'Tab' || e.key.startsWith('Arrow')) viaKeys = true; }, true);
+  document.addEventListener('pointerdown', () => { viaKeys = false; }, true);
+  document.addEventListener('focusin', e => {
+    const el = e.target;
+    if (!viaKeys) return;
+    if (el._tip) showTip(el._tip, el._tip.dataset.tipText);
+    else if (el.dataset && el.dataset.tipText) showTip(el, el.dataset.tipText);
+  });
+  document.addEventListener('focusout', () => { if (!tipPinned) hideTip(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && tipFor) hideTip(); });
+  panel.addEventListener('scroll', () => { if (tipFor) hideTip(); }, { passive: true });
+  addEventListener('scroll', () => { if (tipFor) hideTip(); }, { passive: true });
+  { let id = null; try { id = localStorage.getItem(TAB_STORE); } catch { /* ignoré */ } const t = id && document.getElementById(id); if (t && t.getAttribute('role') === 'tab') selectTab(t); }
 
   // ---------- Démarrage ----------
   booted = true; syncUI(); playIcon();

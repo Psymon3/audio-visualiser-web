@@ -2,7 +2,7 @@
 // Ils s'ajoutent à AV.DRAW (défini dans styles.js) et utilisent les mêmes aides (AV.gfx).
 window.AV = window.AV || {};
 {
-  const { TAU, rgb, rgba, hash, wob, drawCoverImg, mkCanvas, morphAt, shapeAt, shapeCut, shapeRho, smoothPath, shapePath, particles } = AV.gfx;
+  const { TAU, rgb, rgba, hash, wob, drawCoverImg, mkCanvas, morphAt, shapeAt, shapeCut, shapeRho, smoothPath, shapePath, shapeOutline, particles } = AV.gfx;
   const colorAt = (x, a) => AV.gfx.colorAt(x, a);
   const DRAW = AV.DRAW;
 
@@ -64,8 +64,12 @@ window.AV = window.AV || {};
       const sp = new Path2D(); shapePath(sp, scx, scy, SR);
       mc.fillStyle = '#000'; mc.fill(sp, 'evenodd');
       c.globalCompositeOperation = 'destination-in'; c.drawImage(mk, 0, 0);
+      // Lisibilité : un voile léger remplit la forme derrière le spectrogramme (visible même au calme)
+      const cl = A.clar || 0;
+      if (cl > 0) { c.globalCompositeOperation = 'destination-over'; c.fillStyle = colorAt(0, 0.16 * cl * w); c.fill(sp, 'evenodd'); }
       c.globalCompositeOperation = 'source-over';
       c.strokeStyle = rgba(P.c3, 0.55 * w); c.lineWidth = 2 * u * P.thick; c.stroke(sp);
+      shapeOutline(c, scx, scy, SR, A, u);
     }
   };
 
@@ -91,6 +95,7 @@ window.AV = window.AV || {};
     c.globalAlpha = 1 - w;
     c.beginPath(); c.moveTo(-R, 0); c.lineTo(R, 0); c.moveTo(0, -R); c.lineTo(0, R); c.stroke();
     c.globalAlpha = 1;
+    const tail = 1 - 0.5 * (A.clar || 0);          // forme affichée : traînée plus discrète
     // Trace en 8 tronçons, du plus ancien (pâle) au plus récent
     const segs = 8, step = 2, per = len / segs;
     c.lineJoin = 'round'; c.lineCap = 'round';
@@ -105,11 +110,13 @@ window.AV = window.AV || {};
         if (w > 0) { const f = 1 - w + w * shapeRho(Math.atan2(y, x)) * k; x *= f; y *= f; }
         j ? c.lineTo(x, y) : c.moveTo(x, y);
       }
-      c.globalAlpha = 0.15 + 0.85 * (s + 1) / segs;
+      c.globalAlpha = (0.15 + 0.85 * (s + 1) / segs) * (s < segs - 2 ? tail : 1);
       c.strokeStyle = colorAt(s / (segs - 1));
       c.lineWidth = (1 + s / segs * 1.5) * u * P.thick;
       c.stroke();
     }
+    c.globalAlpha = 1;
+    if (w > 0) shapeOutline(c, 0, 0, Rr * k, A, u);
     c.restore();
     c.globalAlpha = 1;
   };
@@ -128,12 +135,12 @@ window.AV = window.AV || {};
     for (let L = 2; L >= 0; L--) {
       const R = S * (0.13 + 0.055 * L) * (1 + 0.22 * A.bass * P.react + 0.06 * A.beat);
       const SR = S * 0.27 * (+P.shapeSize || 1) * (1 + 0.14 * L) * (1 + 0.12 * A.bass * P.react + 0.04 * A.beat);
-      const amp = S * (0.13 - L * 0.025) * (1 - 0.45 * w), rotS = A.spin * (L % 2 ? -1 : 1) * (1 + L * 0.35) * (1 - w);
+      const cl = A.clar || 0, amp = S * (0.13 - L * 0.025) * (1 - 0.45 * w) * (1 - 0.35 * cl), rotS = A.spin * (L % 2 ? -1 : 1) * (1 + L * 0.35) * (1 - w);
       const pts = [], cuts = [];
       let prevI = -1, firstI = -1;
       for (let j = 0; j < Mm; j++) {
         const a = rotS + j / Mm * TAU - Math.PI / 2, i = morphAt(a, w, R, SR, o);
-        const e = val(j * M / Mm) * amp + wob(A.travel * 2 + j * M / Mm * 0.21, L) * S * 0.012 * (1 + A.mid * 2);
+        const e = val(j * M / Mm) * amp + wob(A.travel * 2 + j * M / Mm * 0.21, L) * S * 0.012 * (1 + A.mid * 2) * (1 - 0.6 * cl);
         pts.push([cx + o[0] + o[2] * e, cy + o[1] + o[3] * e]);
         cuts.push(shapeCut(prevI, i, w)); prevI = i; if (j === 0) firstI = i;
       }
@@ -167,7 +174,7 @@ window.AV = window.AV || {};
     for (let g = 0; g < groups; g++) energy[g] /= cnt[g] || 1;
     // Forme SVG : chaque particule est attirée vers son point du contour (qui glisse lentement),
     // poussée vers l'extérieur par sa bande de fréquence : le logo se dessine en particules.
-    const w = AV.shape ? A.shapeW || 0 : 0, SR = S * 0.36 * (+P.shapeSize || 1), q = new Float32Array(4);
+    const w = AV.shape ? A.shapeW || 0 : 0, SR = S * 0.36 * (+P.shapeSize || 1), q = new Float32Array(4), cl = A.clar || 0;
     for (let i = 0; i < N; i++) {
       const b = i % n, e = v[b], g = Math.min(groups - 1, Math.floor(b / n * groups));
       let x = F.x[i], y = F.y[i];
@@ -178,11 +185,12 @@ window.AV = window.AV || {};
       vx += dx / dl * push; vy += dy / dl * push;
       if (w > 0) {
         shapeAt(hash(i, 21) + tau * 0.02, q);
-        const off = (e * 0.16 + (hash(i, 22) - 0.5) * 0.04) * S, tx = cx + q[0] * SR + q[2] * off, ty = cy + q[1] * SR + q[3] * off;
+        const off = (e * 0.16 + (hash(i, 22) - 0.5) * 0.04) * S * (1 - 0.5 * cl), tx = cx + q[0] * SR + q[2] * off, ty = cy + q[1] * SR + q[3] * off;
         let sx = (tx - x) * 5, sy = (ty - y) * 5;
         const sl = Math.hypot(sx, sy), smax = S * 1.2;     // vitesse d'attraction plafonnée
         if (sl > smax) { sx *= smax / sl; sy *= smax / sl; }
-        vx = vx * (1 - w * 0.8) + sx * w; vy = vy * (1 - w * 0.8) + sy * w;
+        const keep = 1 - w * (0.8 + 0.15 * cl);
+        vx = vx * keep + sx * w; vy = vy * keep + sy * w;
       }
       F.vx[i] = vx; F.vy[i] = vy;
       x += vx * dt; y += vy * dt; F.age[i] += dt;
@@ -206,6 +214,7 @@ window.AV = window.AV || {};
       c.lineWidth = (1.2 + energy[g] * 3) * u * P.thick;
       c.stroke(paths[g]);
     }
+    if (w > 0) shapeOutline(c, cx, cy, SR, A, u);
     drawCoverImg(c, cx, cy, S * 0.15 * (1 + 0.15 * A.bass * P.react));
   };
 
@@ -225,7 +234,7 @@ window.AV = window.AV || {};
       const g = k => v[Math.max(0, Math.min(n - 1, k))];
       return ((g(i - 1) + 4 * g(i) + g(i + 1)) / 6) * (1 - f) + ((g(i) + 4 * g(i + 1) + g(i + 2)) / 6) * f;
     };
-    const amp = S * 0.16 * (1 - 0.35 * w), rot = 0;
+    const cl = A.clar || 0, amp = S * 0.16 * (1 - 0.35 * w) * (1 - 0.3 * cl), rot = 0;
     c.lineJoin = 'round';
     for (let L = 2; L >= 0; L--) {
       const v = (A.hist && A.hist[Math.min(A.hist.length - 1, L * 2)]) || A.v;
@@ -253,7 +262,7 @@ window.AV = window.AV || {};
     rcuts[0] = shapeCut(pI, fI, w);
     c.beginPath(); smoothPath(c, ring, rcuts, true);
     c.save(); c.globalCompositeOperation = 'destination-out'; c.fill('evenodd'); c.restore();   // trou au centre
-    c.strokeStyle = colorAt(1, 0.9); c.lineWidth = 3 * u * P.thick; c.stroke();
+    c.strokeStyle = colorAt(1, 0.9); c.lineWidth = (3 + 1.5 * cl) * u * P.thick; c.stroke();
     const k = 1 - w;
     if (k <= 0.01) return;
     if (AV.cover) { drawCoverImg(c, cx, cy, R0 * 0.96 / cs, k); return; }

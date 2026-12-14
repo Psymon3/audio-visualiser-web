@@ -48,380 +48,397 @@
     </details>
   </section>
 
-  <aside class="panel">
-    <section class="presets" data-reset="all">
-      <h2>Thèmes et préréglages</h2>
-      <div class="prow">
-        <select id="presetsel" aria-label="Thème ou préréglage"></select>
-        <button class="btn" type="button" id="presetdel" title="Supprimer ce préréglage">Supprimer</button>
-      </div>
-      <div class="prow">
-        <input type="text" id="presetname" maxlength="40" placeholder="Nom du préréglage" aria-label="Nom du préréglage" autocomplete="off">
-        <button class="btn" type="button" id="presetsave">Enregistrer</button>
-      </div>
-      <div class="prow three">
-        <button class="btn" type="button" id="presetexport" title="Télécharger les réglages dans un fichier .json">Exporter</button>
-        <label class="btn" for="presetfile" title="Charger un fichier de réglages .json">Importer</label>
-        <button class="btn" type="button" id="presetlink" title="Copier un lien qui ouvre le visualiseur avec ces réglages">Copier le lien</button>
-      </div>
-      <input type="file" id="presetfile" accept=".json,application/json" class="hide">
-      <input type="text" id="presetlinkout" class="hide" readonly aria-label="Lien de partage">
-      <p class="hint" id="presethint"></p>
-    </section>
-
-    <section data-keys="fmt res">
-      <h2>Format d'image</h2>
-      <div class="formats" id="formats"></div>
-      <div class="dims">
-        <label>Définition
-          <select data-k="scale">
-            <option value="720">720p</option>
-            <option value="1080">1080p</option>
-            <option value="1440">1440p</option>
-            <option value="2160">4K</option>
-          </select>
-        </label>
-        <label>Largeur (px)<input type="number" id="fw" min="144" max="4096" step="2" inputmode="numeric"></label>
-        <button class="btn swap" id="fswap" type="button" title="Inverser largeur et hauteur" aria-label="Inverser largeur et hauteur"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg></button>
-        <label>Hauteur (px)<input type="number" id="fh" min="144" max="4096" step="2" inputmode="numeric"></label>
-      </div>
-      <p class="hint" id="fmthint"></p>
-    </section>
-
-    <section data-keys="style">
-      <h2>Style</h2>
-      <div class="styles" id="styles"></div>
-    </section>
-
-    <section data-keys="seqStyles">
-      <h2>Enchaînement des styles</h2>
-      <div class="grid2 seqgrid">
-        <label>Changer de style
-          <select data-k="seqMode">
-            <option value="off">Jamais</option>
-            <option value="music">Sur la musique</option>
-            <option value="timed">Régulier</option>
-          </select>
-        </label>
-        <label>Ordre
-          <select data-k="seqOrder">
-            <option value="list">Dans l'ordre</option>
-            <option value="random">Au hasard</option>
-          </select>
-        </label>
-      </div>
-      <div id="seqsliders"></div>
-      <div class="seqpick" id="seqpick" role="group" aria-label="Styles inclus dans l'enchaînement"></div>
-      <p class="hint" id="seqhint"></p>
-    </section>
-
-    <section data-keys="pal">
-      <h2>Couleurs</h2>
-      <div class="swatches" id="palettes"></div>
-      <div class="grid4">
-        <label>Couleur 1<input type="color" data-k="c1"></label>
-        <label>Couleur 2<input type="color" data-k="c2"></label>
-        <label>Couleur 3<input type="color" data-k="c3"></label>
-        <label>Fond<input type="color" data-k="bg"></label>
-      </div>
-      <div class="grid2" style="margin-top:10px">
-        <label>Arrière-plan
-          <select data-k="bgMode">
-            <option value="flat">Uni</option>
-            <option value="grad">Halo réactif</option>
-            <option value="image">Image</option>
-            <option value="video">Vidéo en boucle</option>
-          </select>
-        </label>
-        <label>Image ou vidéo de fond
-          <input type="file" id="bgfile" accept="image/*,video/*,.mp4,.m4v,.mov,.webm" style="font-size:13px;margin-top:8px">
-        </label>
-      </div>
-      <div class="shapebox hide" id="bgvbox">
-        <span id="bgvname"></span>
-        <button class="btn" id="bgvclear" type="button">Retirer la vidéo</button>
-      </div>
-      <div id="bgsliders"></div>
-      <p class="hint hide" id="bghint"></p>
-      <label class="sub" style="margin-top:14px">Image de référence (le visualiseur reprend ses couleurs)
-        <input type="file" id="reffile" accept="image/*" style="display:block;font-size:13px;margin-top:8px">
-      </label>
-      <div class="refbox hide" id="refbox">
-        <img id="refthumb" alt="Image de référence">
-        <div class="refcols" id="refcols" title="Couleurs extraites de l'image"></div>
-        <button class="btn" id="refnext" type="button">Autre combinaison</button>
-        <button class="btn" id="refapply" type="button">Réappliquer</button>
-      </div>
-    </section>
-
-    <section data-keys="coverShape coverSize">
-      <h2>Image centrale (pochette, logo)</h2>
-      <div class="grid2">
-        <label>Image
-          <input type="file" id="coverfile" accept="image/*" style="font-size:13px;margin-top:8px">
-        </label>
-        <label>Découpe
-          <select data-k="coverShape">
-            <option value="circle">Disque</option>
-            <option value="square">Carré arrondi</option>
-          </select>
-        </label>
-      </div>
-      <div class="shapebox hide" id="coverbox">
-        <img id="coverthumb" alt="Image centrale">
-        <span id="covername"></span>
-        <button class="btn" id="covercols" type="button" title="Reprendre les couleurs de cette image pour le visualiseur">Ses couleurs</button>
-        <button class="btn" id="coverclear" type="button">Retirer</button>
-      </div>
-      <div id="coversliders"></div>
-      <p class="hint" id="coverhint">Affichée au centre du visualiseur ; elle pulse avec les basses. La pochette intégrée au fichier audio est reprise automatiquement.</p>
-    </section>
-
-    <section>
-      <h2>Forme vectorielle (SVG)</h2>
-      <div class="grid2">
-        <label>Fichier SVG
-          <input type="file" id="svgfile" accept=".svg,image/svg+xml" style="font-size:13px;margin-top:8px">
-        </label>
-        <label>Retour à la forme
-          <select data-k="shapeMode">
-            <option value="cycle">Périodique</option>
-            <option value="bass">Sur les basses</option>
-            <option value="always">Permanent</option>
-            <option value="off">Désactivé</option>
-          </select>
-        </label>
-      </div>
-      <div class="shapebox hide" id="shapebox">
-        <svg id="shapeprev" viewBox="-1.15 -1.15 2.3 2.3" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="0.05" stroke-linejoin="round"/></svg>
-        <span id="shapename"></span>
-        <button class="btn" id="shapeclear" type="button">Retirer</button>
-      </div>
-      <div id="shapesliders"></div>
-      <p class="hint" id="shapehint"></p>
-    </section>
-
-    <section>
-      <h2>Rendu</h2>
-      <div id="sliders"></div>
-      <label class="check"><input type="checkbox" data-k="mirror"> Miroir</label>
-    </section>
-
-    <section>
-      <h2>Effets <span class="beat" id="beatdot" title="S'allume sur chaque temps fort détecté"></span></h2>
-      <div class="grid2">
-        <label>Rythme des effets
-          <select data-k="beatSrc">
-            <option value="onset">Attaques</option>
-            <option value="tempo">Tempo</option>
-          </select>
-        </label>
-        <label>Cadence
-          <select data-k="beatDiv">
-            <option value="0.5">2 fois par temps</option>
-            <option value="1">Chaque temps</option>
-            <option value="2">Un temps sur 2</option>
-            <option value="4">Chaque mesure</option>
-          </select>
-        </label>
-      </div>
-      <div id="fxsliders"></div>
-      <p class="hint" id="tempohint">Secousse, zoom, éclair et aberration réagissent aux temps forts détectés sur les basses.</p>
-    </section>
-
-    <section>
-      <h2>Texte</h2>
-      <label>Titre<input type="text" data-k="title" placeholder="Nom du morceau"></label>
-      <label style="margin-top:8px">Sous-titre<input type="text" data-k="sub" placeholder="Artiste"></label>
-      <div class="grid2" style="margin-top:8px">
-        <label>Position
-          <select data-k="textPos">
-            <option value="tl">Haut gauche</option>
-            <option value="tc">Haut centre</option>
-            <option value="tr">Haut droite</option>
-            <option value="cc">Centre</option>
-            <option value="bl">Bas gauche</option>
-            <option value="bc">Bas centre</option>
-            <option value="br">Bas droite</option>
-            <option value="none">Aucun texte</option>
-          </select>
-        </label>
-        <label>Police
-          <select data-k="font" id="fontsel"></select>
-        </label>
-        <label>Couleur
-          <select data-k="textColor">
-            <option value="auto">Automatique</option>
-            <option value="c1">Couleur 1</option>
-            <option value="c2">Couleur 2</option>
-            <option value="c3">Couleur 3</option>
-          </select>
-        </label>
-      </div>
-      <div id="textsliders"></div>
-    </section>
-
-    <section>
-      <h2>Progression</h2>
-      <div class="grid2">
-        <label>Barre
-          <select data-k="progBar">
-            <option value="none">Aucune</option>
-            <option value="line">Ligne</option>
-            <option value="wave">Onde du morceau</option>
-          </select>
-        </label>
-        <label>Minuteur
-          <select data-k="progTime">
-            <option value="none">Aucun</option>
-            <option value="elapsed">Écoulé</option>
-            <option value="both">Écoulé / durée</option>
-            <option value="remain">Restant</option>
-          </select>
-        </label>
-        <label>Position
-          <select data-k="progPos">
-            <option value="bottom">En bas</option>
-            <option value="top">En haut</option>
-          </select>
-        </label>
-        <label>Pour un extrait
-          <select data-k="progRef">
-            <option value="video">Suivre l'extrait</option>
-            <option value="song">Suivre le morceau</option>
-          </select>
-        </label>
-      </div>
-      <div id="progsliders"></div>
-    </section>
-
-    <section>
-      <h2>Logo ou filigrane</h2>
-      <div class="grid2">
-        <label>Image (PNG, SVG…)
-          <input type="file" id="logofile" accept="image/*,.svg" style="font-size:13px;margin-top:8px">
-        </label>
-        <label>Coin
-          <select data-k="logoPos">
-            <option value="tl">Haut gauche</option>
-            <option value="tr">Haut droite</option>
-            <option value="bl">Bas gauche</option>
-            <option value="br">Bas droite</option>
-          </select>
-        </label>
-      </div>
-      <div class="shapebox hide" id="logobox">
-        <img id="logothumb" class="logo" alt="Logo">
-        <span id="logoname"></span>
-        <button class="btn" id="logoclear" type="button">Retirer</button>
-      </div>
-      <div id="logosliders"></div>
-      <p class="hint" id="logohint">Un PNG transparent ou un SVG donne le meilleur résultat. Le titre et la progression se décalent pour ne pas le chevaucher.</p>
-    </section>
-
-    <section data-keys="lyrPos lyrSize lyrOffset lyrMode">
-      <h2>Paroles synchronisées</h2>
-      <div class="grid2">
-        <label>Fichier .lrc ou .srt
-          <input type="file" id="lyrfile" accept=".lrc,.srt,.vtt,.txt" style="font-size:13px;margin-top:8px">
-        </label>
-        <label>Position
-          <select data-k="lyrPos">
-            <option value="bottom">Bas</option>
-            <option value="center">Centre</option>
-            <option value="top">Haut</option>
-            <option value="none">Masquées</option>
-          </select>
-        </label>
-        <label>Affichage
-          <select data-k="lyrMode">
-            <option value="line">Ligne par ligne</option>
-            <option value="karaoke">Karaoké, mot à mot</option>
-          </select>
-        </label>
-      </div>
-      <div class="shapebox hide" id="lyrbox">
-        <span id="lyrname"></span>
-        <button class="btn" id="lyrclear" type="button">Retirer</button>
-      </div>
-      <div id="lyrsliders"></div>
-      <p class="hint" id="lyrhint">Les paroles s'affichent ligne par ligne, avec la suivante en plus petit.</p>
-    </section>
-
-    <section data-keys="cutA cutB">
-      <h2>Export vidéo</h2>
-      <div class="grid2">
-        <label>Codec
-          <select data-k="codec" id="codecsel">
-            <option value="avc">H.264 (MP4)</option>
-            <option value="hevc">HEVC (MP4)</option>
-            <option value="av1">AV1 (MP4)</option>
-            <option value="vp9a">WebM transparent</option>
-          </select>
-        </label>
-        <label>Flou de mouvement
-          <select data-k="mblur">
-            <option value="1">Aucun</option>
-            <option value="3">Léger (3 sous-images)</option>
-            <option value="5">Moyen (5)</option>
-            <option value="8">Fort (8)</option>
-          </select>
-        </label>
-        <label>Images/s
-          <select data-k="fps">
-            <option value="24">24</option><option value="30">30</option><option value="60">60</option>
-          </select>
-        </label>
-        <label>Qualité
-          <select data-k="q">
-            <option value="std">Standard</option>
-            <option value="high">Haute</option>
-            <option value="max">Maximale</option>
-          </select>
-        </label>
-        <label>Durée
-          <select data-k="range">
-            <option value="all">Morceau entier</option>
-            <option value="cut">Extrait précis</option>
-          </select>
-        </label>
-      </div>
-      <div class="cut hide" id="cut">
-        <div class="cutrow">
-          <label for="cutA">Début</label>
-          <input type="text" id="cutA" inputmode="text" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="1:30" aria-describedby="cuthint">
-          <button class="btn" type="button" id="cutAnow" title="Prendre la position de lecture">Position actuelle</button>
+  <aside class="panel" id="panel">
+    <div class="tabs" role="tablist" aria-label="Réglages">
+      <button type="button" role="tab" id="tab-style" aria-controls="pane-style" aria-selected="true">Style</button>
+      <button type="button" role="tab" id="tab-anim" aria-controls="pane-anim" aria-selected="false" tabindex="-1">Animation</button>
+      <button type="button" role="tab" id="tab-couleurs" aria-controls="pane-couleurs" aria-selected="false" tabindex="-1">Couleurs</button>
+      <button type="button" role="tab" id="tab-texte" aria-controls="pane-texte" aria-selected="false" tabindex="-1">Texte</button>
+      <button type="button" role="tab" id="tab-export" aria-controls="pane-export" aria-selected="false" tabindex="-1">Export</button>
+    </div>
+    <div class="pane" role="tabpanel" id="pane-style" aria-labelledby="tab-style">
+      <section class="presets" data-reset="all">
+        <h2>Thèmes et préréglages</h2>
+        <div class="prow">
+          <select id="presetsel" aria-label="Thème ou préréglage"></select>
+          <button class="btn" type="button" id="presetdel" title="Supprimer ce préréglage">Supprimer</button>
         </div>
-        <div class="cutrow">
-          <label for="cutB">Fin</label>
-          <input type="text" id="cutB" inputmode="text" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="1:55" aria-describedby="cuthint">
-          <button class="btn" type="button" id="cutBnow" title="Prendre la position de lecture">Position actuelle</button>
+        <div class="prow">
+          <input type="text" id="presetname" maxlength="40" placeholder="Nom du préréglage" aria-label="Nom du préréglage" autocomplete="off">
+          <button class="btn" type="button" id="presetsave">Enregistrer</button>
         </div>
-        <div class="cutlen" role="group" aria-label="Durée depuis le début">
-          <span>Durée</span>
-          <button class="btn" type="button" data-len="15">15 s</button>
-          <button class="btn" type="button" data-len="30">30 s</button>
-          <button class="btn" type="button" data-len="60">60 s</button>
+        <div class="prow three">
+          <button class="btn" type="button" id="presetexport" title="Télécharger les réglages dans un fichier .json">Exporter</button>
+          <label class="btn" for="presetfile" title="Charger un fichier de réglages .json">Importer</label>
+          <button class="btn" type="button" id="presetlink" title="Copier un lien qui ouvre le visualiseur avec ces réglages">Copier le lien</button>
         </div>
-        <button class="btn wide" type="button" id="cutplay">Écouter l'extrait</button>
-        <p class="hint" id="cuthint"></p>
-      </div>
-      <div id="exportsliders"></div>
-      <label class="check"><input type="checkbox" data-k="toDisk" id="todisk"> Écrire directement dans un fichier</label>
-      <p class="hint" id="codechint"></p>
-      <p class="hint" id="rate"></p>
-      <button class="btn primary wide" id="export" style="margin-top:12px">Exporter la vidéo</button>
-      <div id="prog" class="hide">
-        <div class="bar"><i id="progbar"></i></div>
-        <p class="hint" id="progtxt"></p>
-        <button class="btn wide" id="cancel" style="margin-top:8px">Annuler</button>
-      </div>
-      <p class="hint" id="status"></p>
-      <div class="result hide" id="result">
-        <video id="out" controls playsinline></video>
-        <button class="btn primary wide" id="save" style="margin-top:10px">Télécharger la vidéo</button>
-      </div>
-    </section>
+        <input type="file" id="presetfile" accept=".json,application/json" class="hide">
+        <input type="text" id="presetlinkout" class="hide" readonly aria-label="Lien de partage">
+        <p class="hint" id="presethint"></p>
+      </section>
+
+      <section data-keys="style">
+        <h2>Style</h2>
+        <div class="styles" id="styles"></div>
+      </section>
+
+      <section>
+        <h2>Rendu</h2>
+        <div id="sliders"></div>
+        <label class="check"><input type="checkbox" data-k="mirror"> Miroir</label>
+      </section>
+
+    </div>
+    <div class="pane" role="tabpanel" id="pane-anim" aria-labelledby="tab-anim" hidden>
+      <section>
+        <h2>Effets <span class="beat" id="beatdot" title="S'allume sur chaque temps fort détecté"></span></h2>
+        <div class="grid2">
+          <label>Rythme des effets
+            <select data-k="beatSrc">
+              <option value="onset">Attaques</option>
+              <option value="tempo">Tempo</option>
+            </select>
+          </label>
+          <label>Cadence
+            <select data-k="beatDiv">
+              <option value="0.5">2 fois par temps</option>
+              <option value="1">Chaque temps</option>
+              <option value="2">Un temps sur 2</option>
+              <option value="4">Chaque mesure</option>
+            </select>
+          </label>
+        </div>
+        <div id="fxsliders"></div>
+        <p class="hint" id="tempohint">Secousse, zoom, éclair et aberration réagissent aux temps forts détectés sur les basses.</p>
+      </section>
+
+      <section>
+        <h2>Forme vectorielle (SVG)</h2>
+        <div class="grid2">
+          <label>Fichier SVG
+            <input type="file" id="svgfile" accept=".svg,image/svg+xml" style="font-size:13px;margin-top:8px">
+          </label>
+          <label>Retour à la forme
+            <select data-k="shapeMode">
+              <option value="cycle">Périodique</option>
+              <option value="bass">Sur les basses</option>
+              <option value="always">Permanent</option>
+              <option value="off">Désactivé</option>
+            </select>
+          </label>
+        </div>
+        <div class="shapebox hide" id="shapebox">
+          <svg id="shapeprev" viewBox="-1.15 -1.15 2.3 2.3" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="0.05" stroke-linejoin="round"/></svg>
+          <span id="shapename"></span>
+          <button class="btn" id="shapeclear" type="button">Retirer</button>
+        </div>
+        <div id="shapesliders"></div>
+        <p class="hint" id="shapehint"></p>
+      </section>
+
+      <section data-keys="seqStyles">
+        <h2>Enchaînement des styles</h2>
+        <div class="grid2 seqgrid">
+          <label>Changer de style
+            <select data-k="seqMode">
+              <option value="off">Jamais</option>
+              <option value="music">Sur la musique</option>
+              <option value="timed">Régulier</option>
+            </select>
+          </label>
+          <label>Ordre
+            <select data-k="seqOrder">
+              <option value="list">Dans l'ordre</option>
+              <option value="random">Au hasard</option>
+            </select>
+          </label>
+        </div>
+        <div id="seqsliders"></div>
+        <div class="seqpick" id="seqpick" role="group" aria-label="Styles inclus dans l'enchaînement"></div>
+        <p class="hint" id="seqhint"></p>
+      </section>
+
+    </div>
+    <div class="pane" role="tabpanel" id="pane-couleurs" aria-labelledby="tab-couleurs" hidden>
+      <section data-keys="pal">
+        <h2>Couleurs</h2>
+        <div class="swatches" id="palettes"></div>
+        <div class="grid4">
+          <label>Couleur 1<input type="color" data-k="c1"></label>
+          <label>Couleur 2<input type="color" data-k="c2"></label>
+          <label>Couleur 3<input type="color" data-k="c3"></label>
+          <label>Fond<input type="color" data-k="bg"></label>
+        </div>
+        <div class="grid2" style="margin-top:10px">
+          <label>Arrière-plan
+            <select data-k="bgMode">
+              <option value="flat">Uni</option>
+              <option value="grad">Halo réactif</option>
+              <option value="image">Image</option>
+              <option value="video">Vidéo en boucle</option>
+            </select>
+          </label>
+          <label>Image ou vidéo de fond
+            <input type="file" id="bgfile" accept="image/*,video/*,.mp4,.m4v,.mov,.webm" style="font-size:13px;margin-top:8px">
+          </label>
+        </div>
+        <div class="shapebox hide" id="bgvbox">
+          <span id="bgvname"></span>
+          <button class="btn" id="bgvclear" type="button">Retirer la vidéo</button>
+        </div>
+        <div id="bgsliders"></div>
+        <p class="hint hide" id="bghint"></p>
+        <label class="sub" style="margin-top:14px">Image de référence (le visualiseur reprend ses couleurs)
+          <input type="file" id="reffile" accept="image/*" style="display:block;font-size:13px;margin-top:8px">
+        </label>
+        <div class="refbox hide" id="refbox">
+          <img id="refthumb" alt="Image de référence">
+          <div class="refcols" id="refcols" title="Couleurs extraites de l'image"></div>
+          <button class="btn" id="refnext" type="button">Autre combinaison</button>
+          <button class="btn" id="refapply" type="button">Réappliquer</button>
+        </div>
+      </section>
+
+      <section data-keys="coverShape coverSize">
+        <h2>Image centrale (pochette, logo)</h2>
+        <div class="grid2">
+          <label>Image
+            <input type="file" id="coverfile" accept="image/*" style="font-size:13px;margin-top:8px">
+          </label>
+          <label>Découpe
+            <select data-k="coverShape">
+              <option value="circle">Disque</option>
+              <option value="square">Carré arrondi</option>
+            </select>
+          </label>
+        </div>
+        <div class="shapebox hide" id="coverbox">
+          <img id="coverthumb" alt="Image centrale">
+          <span id="covername"></span>
+          <button class="btn" id="covercols" type="button" title="Reprendre les couleurs de cette image pour le visualiseur">Ses couleurs</button>
+          <button class="btn" id="coverclear" type="button">Retirer</button>
+        </div>
+        <div id="coversliders"></div>
+        <p class="hint" id="coverhint">Affichée au centre du visualiseur ; elle pulse avec les basses. La pochette intégrée au fichier audio est reprise automatiquement.</p>
+      </section>
+
+      <section>
+        <h2>Logo ou filigrane</h2>
+        <div class="grid2">
+          <label>Image (PNG, SVG…)
+            <input type="file" id="logofile" accept="image/*,.svg" style="font-size:13px;margin-top:8px">
+          </label>
+          <label>Coin
+            <select data-k="logoPos">
+              <option value="tl">Haut gauche</option>
+              <option value="tr">Haut droite</option>
+              <option value="bl">Bas gauche</option>
+              <option value="br">Bas droite</option>
+            </select>
+          </label>
+        </div>
+        <div class="shapebox hide" id="logobox">
+          <img id="logothumb" class="logo" alt="Logo">
+          <span id="logoname"></span>
+          <button class="btn" id="logoclear" type="button">Retirer</button>
+        </div>
+        <div id="logosliders"></div>
+        <p class="hint" id="logohint">Un PNG transparent ou un SVG donne le meilleur résultat. Le titre et la progression se décalent pour ne pas le chevaucher.</p>
+      </section>
+
+    </div>
+    <div class="pane" role="tabpanel" id="pane-texte" aria-labelledby="tab-texte" hidden>
+      <section>
+        <h2>Texte</h2>
+        <label>Titre<input type="text" data-k="title" placeholder="Nom du morceau"></label>
+        <label style="margin-top:8px">Sous-titre<input type="text" data-k="sub" placeholder="Artiste"></label>
+        <div class="grid2" style="margin-top:8px">
+          <label>Position
+            <select data-k="textPos">
+              <option value="tl">Haut gauche</option>
+              <option value="tc">Haut centre</option>
+              <option value="tr">Haut droite</option>
+              <option value="cc">Centre</option>
+              <option value="bl">Bas gauche</option>
+              <option value="bc">Bas centre</option>
+              <option value="br">Bas droite</option>
+              <option value="none">Aucun texte</option>
+            </select>
+          </label>
+          <label>Police
+            <select data-k="font" id="fontsel"></select>
+          </label>
+          <label>Couleur
+            <select data-k="textColor">
+              <option value="auto">Automatique</option>
+              <option value="c1">Couleur 1</option>
+              <option value="c2">Couleur 2</option>
+              <option value="c3">Couleur 3</option>
+            </select>
+          </label>
+        </div>
+        <div id="textsliders"></div>
+      </section>
+
+      <section>
+        <h2>Progression</h2>
+        <div class="grid2">
+          <label>Barre
+            <select data-k="progBar">
+              <option value="none">Aucune</option>
+              <option value="line">Ligne</option>
+              <option value="wave">Onde du morceau</option>
+            </select>
+          </label>
+          <label>Minuteur
+            <select data-k="progTime">
+              <option value="none">Aucun</option>
+              <option value="elapsed">Écoulé</option>
+              <option value="both">Écoulé / durée</option>
+              <option value="remain">Restant</option>
+            </select>
+          </label>
+          <label>Position
+            <select data-k="progPos">
+              <option value="bottom">En bas</option>
+              <option value="top">En haut</option>
+            </select>
+          </label>
+          <label>Pour un extrait
+            <select data-k="progRef">
+              <option value="video">Suivre l'extrait</option>
+              <option value="song">Suivre le morceau</option>
+            </select>
+          </label>
+        </div>
+        <div id="progsliders"></div>
+      </section>
+
+      <section data-keys="lyrPos lyrSize lyrOffset lyrMode">
+        <h2>Paroles synchronisées</h2>
+        <div class="grid2">
+          <label>Fichier .lrc ou .srt
+            <input type="file" id="lyrfile" accept=".lrc,.srt,.vtt,.txt" style="font-size:13px;margin-top:8px">
+          </label>
+          <label>Position
+            <select data-k="lyrPos">
+              <option value="bottom">Bas</option>
+              <option value="center">Centre</option>
+              <option value="top">Haut</option>
+              <option value="none">Masquées</option>
+            </select>
+          </label>
+          <label>Affichage
+            <select data-k="lyrMode">
+              <option value="line">Ligne par ligne</option>
+              <option value="karaoke">Karaoké, mot à mot</option>
+            </select>
+          </label>
+        </div>
+        <div class="shapebox hide" id="lyrbox">
+          <span id="lyrname"></span>
+          <button class="btn" id="lyrclear" type="button">Retirer</button>
+        </div>
+        <div id="lyrsliders"></div>
+        <p class="hint" id="lyrhint">Les paroles s'affichent ligne par ligne, avec la suivante en plus petit.</p>
+      </section>
+
+    </div>
+    <div class="pane" role="tabpanel" id="pane-export" aria-labelledby="tab-export" hidden>
+      <section data-keys="fmt res">
+        <h2>Format d'image</h2>
+        <div class="formats" id="formats"></div>
+        <div class="dims">
+          <label>Définition
+            <select data-k="scale">
+              <option value="720">720p</option>
+              <option value="1080">1080p</option>
+              <option value="1440">1440p</option>
+              <option value="2160">4K</option>
+            </select>
+          </label>
+          <label>Largeur (px)<input type="number" id="fw" min="144" max="4096" step="2" inputmode="numeric"></label>
+          <button class="btn swap" id="fswap" type="button" title="Inverser largeur et hauteur" aria-label="Inverser largeur et hauteur"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg></button>
+          <label>Hauteur (px)<input type="number" id="fh" min="144" max="4096" step="2" inputmode="numeric"></label>
+        </div>
+        <p class="hint" id="fmthint"></p>
+      </section>
+
+      <section data-keys="cutA cutB">
+        <h2>Export vidéo</h2>
+        <div class="grid2">
+          <label>Codec
+            <select data-k="codec" id="codecsel">
+              <option value="avc">H.264 (MP4)</option>
+              <option value="hevc">HEVC (MP4)</option>
+              <option value="av1">AV1 (MP4)</option>
+              <option value="vp9a">WebM transparent</option>
+            </select>
+          </label>
+          <label>Flou de mouvement
+            <select data-k="mblur">
+              <option value="1">Aucun</option>
+              <option value="3">Léger (3 sous-images)</option>
+              <option value="5">Moyen (5)</option>
+              <option value="8">Fort (8)</option>
+            </select>
+          </label>
+          <label>Images/s
+            <select data-k="fps">
+              <option value="24">24</option><option value="30">30</option><option value="60">60</option>
+            </select>
+          </label>
+          <label>Qualité
+            <select data-k="q">
+              <option value="std">Standard</option>
+              <option value="high">Haute</option>
+              <option value="max">Maximale</option>
+            </select>
+          </label>
+          <label>Durée
+            <select data-k="range">
+              <option value="all">Morceau entier</option>
+              <option value="cut">Extrait précis</option>
+            </select>
+          </label>
+        </div>
+        <div class="cut hide" id="cut">
+          <div class="cutrow">
+            <label for="cutA">Début</label>
+            <input type="text" id="cutA" inputmode="text" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="1:30" aria-describedby="cuthint">
+            <button class="btn" type="button" id="cutAnow" title="Prendre la position de lecture">Position actuelle</button>
+          </div>
+          <div class="cutrow">
+            <label for="cutB">Fin</label>
+            <input type="text" id="cutB" inputmode="text" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="1:55" aria-describedby="cuthint">
+            <button class="btn" type="button" id="cutBnow" title="Prendre la position de lecture">Position actuelle</button>
+          </div>
+          <div class="cutlen" role="group" aria-label="Durée depuis le début">
+            <span>Durée</span>
+            <button class="btn" type="button" data-len="15">15 s</button>
+            <button class="btn" type="button" data-len="30">30 s</button>
+            <button class="btn" type="button" data-len="60">60 s</button>
+          </div>
+          <button class="btn wide" type="button" id="cutplay">Écouter l'extrait</button>
+          <p class="hint" id="cuthint"></p>
+        </div>
+        <div id="exportsliders"></div>
+        <label class="check"><input type="checkbox" data-k="toDisk" id="todisk"> Écrire directement dans un fichier</label>
+        <p class="hint" id="codechint"></p>
+        <p class="hint" id="rate"></p>
+        <button class="btn primary wide" id="export" style="margin-top:12px">Exporter la vidéo</button>
+        <div id="prog" class="hide">
+          <div class="bar"><i id="progbar"></i></div>
+          <p class="hint" id="progtxt"></p>
+          <button class="btn wide" id="cancel" style="margin-top:8px">Annuler</button>
+        </div>
+        <p class="hint" id="status"></p>
+        <div class="result hide" id="result">
+          <video id="out" controls playsinline></video>
+          <button class="btn primary wide" id="save" style="margin-top:10px">Télécharger la vidéo</button>
+        </div>
+      </section>
+    </div>
   </aside>
 </main>
 
