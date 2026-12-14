@@ -337,9 +337,9 @@ window.AV = window.AV || {};
   }
 
   // ---------- Texte ----------
-  // Polices proposées pour le titre et les paroles (Google Fonts, même feuille dans la page et le Worker).
+  // Polices proposées pour le titre et les paroles (embarquées dans fonts/fonts.css, lue par la page et le Worker).
   AV.FONTS = ['Sora', 'Montserrat', 'Bebas Neue', 'Playfair Display', 'Space Mono', 'Permanent Marker'];
-  AV.FONT_CSS = 'https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&family=Montserrat:wght@400;700&family=Bebas+Neue&family=Playfair+Display:wght@400;700&family=Space+Mono:wght@400;700&family=Permanent+Marker&display=swap';
+  AV.FONT_CSS = 'fonts/fonts.css';   // polices embarquées (data: URL), aucune requête externe
   const FONT = () => `"${AV.P.font || 'Sora'}", Sora, system-ui, sans-serif`;
   // Coupe une ligne trop longue en deux au plus.
   function wrap(c, text, maxW) {

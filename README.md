@@ -1,7 +1,7 @@
 # Visualiseur audio web
 
 Une page HTML + JavaScript qui transforme un fichier audio en vidéo de visualisation (MP4 H.264, HEVC ou AV1, ou WebM transparent).
-Tout se passe dans le navigateur : pas de serveur, pas d'envoi de fichier.
+Tout se passe dans le navigateur : pas de serveur, pas d'envoi de fichier, aucune requête vers l'extérieur (les polices sont embarquées dans `fonts/fonts.css`). L'application fonctionne hors ligne.
 
 ## Lancer
 
@@ -53,7 +53,6 @@ Débit vidéo H.264 : 0,08 / 0,16 / 0,30 bit par pixel et par image (Standard / 
 
 - Sans « Écrire directement dans un fichier », la vidéo est assemblée en mémoire : un morceau de 5 min en 4K qualité maximale dépasse 1 Go de RAM. Cochez l'option pour les longs morceaux en 4K.
 - L'export WebM transparent lit chaque image en mémoire (couleur non prémultipliée) : il est plus lent que le MP4, surtout en 4K.
-- La police Sora et les autres polices viennent de Google Fonts ; hors ligne, le texte utilise la police système.
 
 ## Fichiers
 
@@ -69,4 +68,5 @@ js/export.js      encodage WebCodecs, multiplexage, écriture sur disque, lancem
 js/worker.js      Worker d'export (OffscreenCanvas)
 js/app.js         interface, lecture, démo synthétisée, raccourcis, export
 lib/mp4-muxer.js  bibliothèque de multiplexage MP4 (MIT)
+fonts/fonts.css   polices embarquées en woff2 (latin et latin étendu), licences dans fonts/licences/
 ```

@@ -336,7 +336,7 @@ window.AV = window.AV || {};
       w.onerror = e => { done(); reject(new Error((e && e.message) || 'erreur du Worker')); };
       w.postMessage({
         type: 'start', base, fileHandle: o.fileHandle || null,
-        P: JSON.parse(JSON.stringify(AV.P)), shape: AV.shape || null, bgImage, cover, lyrics: AV.lyrics || null, fontCss: AV.FONT_CSS,
+        P: JSON.parse(JSON.stringify(AV.P)), shape: AV.shape || null, bgImage, cover, lyrics: AV.lyrics || null, fontCss: new URL(AV.FONT_CSS, document.baseURI).href,
       }, transfer);
     });
   }

@@ -10,7 +10,7 @@ postMessage({ type: 'ready', ok });
 
 let cancelled = false;
 
-// Polices : on relit la feuille Google Fonts et on charge les fichiers latin dans le Worker.
+// Polices : on relit fonts/fonts.css (polices embarquées en data: URL) et on les charge dans le Worker.
 async function loadFonts(cssUrl, family) {
   if (!self.fonts || !cssUrl) return;
   try {
@@ -30,7 +30,7 @@ async function loadFonts(cssUrl, family) {
       self.fonts.add(ff); faces.push(ff.load().catch(() => null));
     }
     await Promise.race([Promise.all(faces), new Promise(r => setTimeout(r, 6000))]);
-  } catch { /* hors ligne : police système */ }
+  } catch { /* feuille illisible : police système */ }
 }
 
 onmessage = async e => {
