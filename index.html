@@ -42,13 +42,33 @@
         <dt>Espace</dt><dd>lecture / pause</dd>
         <dt>← →</dt><dd>reculer / avancer de 5 s (Maj : 1 s)</dd>
         <dt>Début</dt><dd>revenir au début</dd>
-        <dt>1 … 9, 0</dt><dd>choisir un style</dd>
+        <dt>1 … 9, 0</dt><dd>choisir un des 10 premiers styles</dd>
         <dt>F</dt><dd>plein écran</dd>
       </dl>
     </details>
   </section>
 
   <aside class="panel">
+    <section class="presets" data-reset="all">
+      <h2>Thèmes et préréglages</h2>
+      <div class="prow">
+        <select id="presetsel" aria-label="Thème ou préréglage"></select>
+        <button class="btn" type="button" id="presetdel" title="Supprimer ce préréglage">Supprimer</button>
+      </div>
+      <div class="prow">
+        <input type="text" id="presetname" maxlength="40" placeholder="Nom du préréglage" aria-label="Nom du préréglage" autocomplete="off">
+        <button class="btn" type="button" id="presetsave">Enregistrer</button>
+      </div>
+      <div class="prow three">
+        <button class="btn" type="button" id="presetexport" title="Télécharger les réglages dans un fichier .json">Exporter</button>
+        <label class="btn" for="presetfile" title="Charger un fichier de réglages .json">Importer</label>
+        <button class="btn" type="button" id="presetlink" title="Copier un lien qui ouvre le visualiseur avec ces réglages">Copier le lien</button>
+      </div>
+      <input type="file" id="presetfile" accept=".json,application/json" class="hide">
+      <input type="text" id="presetlinkout" class="hide" readonly aria-label="Lien de partage">
+      <p class="hint" id="presethint"></p>
+    </section>
+
     <section data-keys="fmt res">
       <h2>Format d'image</h2>
       <div class="formats" id="formats"></div>
@@ -144,10 +164,11 @@
       <div class="shapebox hide" id="coverbox">
         <img id="coverthumb" alt="Image centrale">
         <span id="covername"></span>
+        <button class="btn" id="covercols" type="button" title="Reprendre les couleurs de cette image pour le visualiseur">Ses couleurs</button>
         <button class="btn" id="coverclear" type="button">Retirer</button>
       </div>
       <div id="coversliders"></div>
-      <p class="hint">Affichée au centre du visualiseur ; elle pulse avec les basses.</p>
+      <p class="hint" id="coverhint">Affichée au centre du visualiseur ; elle pulse avec les basses. La pochette intégrée au fichier audio est reprise automatiquement.</p>
     </section>
 
     <section>
@@ -214,9 +235,66 @@
             <option value="c3">Couleur 3</option>
           </select>
         </label>
-        <label class="check" style="align-self:end"><input type="checkbox" data-k="progress"> Barre de progression</label>
       </div>
       <div id="textsliders"></div>
+    </section>
+
+    <section>
+      <h2>Progression</h2>
+      <div class="grid2">
+        <label>Barre
+          <select data-k="progBar">
+            <option value="none">Aucune</option>
+            <option value="line">Ligne</option>
+            <option value="wave">Onde du morceau</option>
+          </select>
+        </label>
+        <label>Minuteur
+          <select data-k="progTime">
+            <option value="none">Aucun</option>
+            <option value="elapsed">Écoulé</option>
+            <option value="both">Écoulé / durée</option>
+            <option value="remain">Restant</option>
+          </select>
+        </label>
+        <label>Position
+          <select data-k="progPos">
+            <option value="bottom">En bas</option>
+            <option value="top">En haut</option>
+          </select>
+        </label>
+        <label>Pour un extrait
+          <select data-k="progRef">
+            <option value="video">Suivre l'extrait</option>
+            <option value="song">Suivre le morceau</option>
+          </select>
+        </label>
+      </div>
+      <div id="progsliders"></div>
+    </section>
+
+    <section>
+      <h2>Logo ou filigrane</h2>
+      <div class="grid2">
+        <label>Image (PNG, SVG…)
+          <input type="file" id="logofile" accept="image/*,.svg" style="font-size:13px;margin-top:8px">
+        </label>
+        <label>Coin
+          <select data-k="logoPos">
+            <option value="tl">Haut gauche</option>
+            <option value="tr">Haut droite</option>
+            <option value="bl">Bas gauche</option>
+            <option value="br">Bas droite</option>
+          </select>
+        </label>
+      </div>
+      <div class="shapebox hide" id="logobox">
+        <img id="logothumb" class="logo" alt="Logo">
+        <span id="logoname"></span>
+        <button class="btn" id="logoclear" type="button">Retirer</button>
+      </div>
+      <div id="logosliders"></div>
+      <p class="hint" id="logohint">Un PNG transparent ou un SVG donne le meilleur résultat. Le titre et la progression se décalent pour ne pas le chevaucher.</p>
     </section>
 
     <section data-keys="lyrPos lyrSize lyrOffset">
@@ -321,6 +399,7 @@
 
 <script src="lib/mp4-muxer.js"></script>
 <script src="js/media.js"></script>
+<script src="js/tags.js"></script>
 <script src="js/analyse.js"></script>
 <script src="js/styles.js"></script>
 <script src="js/styles-plus.js"></script>

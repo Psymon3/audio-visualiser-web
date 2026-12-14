@@ -75,7 +75,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,label.btn:focus-wi
 .dims label{font-size:13px;color:var(--mute)}
 .dims input{font-variant-numeric:tabular-nums;padding:9px 8px}
 .dims select{padding:9px 2px 9px 8px}
-.seqgrid{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}.seqgrid select{padding:9px 2px 9px 9px}
+.seqgrid{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}.grid2 select{padding:9px 2px 9px 9px}
 .btn.swap{padding:0;width:40px}
 .hint{font-size:13px;color:var(--mute);margin-top:8px}
 .bar{height:8px;border-radius:4px;background:var(--field);overflow:hidden;margin:12px 0 6px;border:1px solid var(--line)}
@@ -115,3 +115,9 @@ h2 .reset:hover,h2 .reset:focus-visible{opacity:1;color:var(--acc)}
 @media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}.stage{position:static}}
 @media(max-width:600px){.top .btn{width:100%}.formats button{font-size:11px}.styles button{font-size:11px}}
 @media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+.prow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:8px}.prow:first-of-type{margin-top:0}
+.prow.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.prow .btn{min-height:44px;padding:0 12px;font-size:13px}
+#presetlinkout{margin-top:8px;font-size:12px}
+.hint .undo{margin-left:6px;padding:0;border:0;background:none;color:var(--acc);font:inherit;font-weight:600;text-decoration:underline;cursor:pointer}
+.shapebox img.logo{object-fit:contain;background:repeating-conic-gradient(#8f8f8f 0 25%,#b5b5b5 0 50%) 0 0/12px 12px}

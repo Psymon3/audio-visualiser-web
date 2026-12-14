@@ -322,8 +322,8 @@ window.AV = window.AV || {};
 
   async function runInWorker(w, base, o) {
     const clone = async b => (b ? createImageBitmap(b) : null);
-    const bgImage = await clone(AV.bgImage), cover = await clone(AV.cover);
-    const transfer = [bgImage, cover].filter(Boolean);
+    const bgImage = await clone(AV.bgImage), cover = await clone(AV.cover), logo = await clone(AV.logo);
+    const transfer = [bgImage, cover, logo].filter(Boolean);
     if (base.audio) transfer.push(...base.audio.planes.map(p => p.buffer));
     return new Promise((resolve, reject) => {
       const poll = setInterval(() => { if (o.isCancelled()) w.postMessage({ type: 'cancel' }); }, 100);
@@ -337,7 +337,7 @@ window.AV = window.AV || {};
       w.onerror = e => { done(); reject(new Error((e && e.message) || 'erreur du Worker')); };
       w.postMessage({
         type: 'start', base, fileHandle: o.fileHandle || null,
-        P: JSON.parse(JSON.stringify(AV.P)), shape: AV.shape || null, bgImage, cover, lyrics: AV.lyrics || null, seqCuts: AV.seqCuts || null, fontCss: new URL(AV.FONT_CSS, document.baseURI).href,
+        P: JSON.parse(JSON.stringify(AV.P)), shape: AV.shape || null, bgImage, cover, logo, lyrics: AV.lyrics || null, seqCuts: AV.seqCuts || null, fontCss: new URL(AV.FONT_CSS, document.baseURI).href,
       }, transfer);
     });
   }

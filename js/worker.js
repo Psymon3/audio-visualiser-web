@@ -37,7 +37,7 @@ onmessage = async e => {
   const m = e.data;
   if (m.type === 'cancel') { cancelled = true; return; }
   if (m.type !== 'start') return;
-  AV.P = m.P; AV.shape = m.shape; AV.bgImage = m.bgImage; AV.cover = m.cover; AV.lyrics = m.lyrics; AV.seqCuts = m.seqCuts;
+  AV.P = m.P; AV.shape = m.shape; AV.bgImage = m.bgImage; AV.cover = m.cover; AV.logo = m.logo; AV.lyrics = m.lyrics; AV.seqCuts = m.seqCuts;
   await loadFonts(m.fontCss, m.P.font);
   let sink = null;
   try {

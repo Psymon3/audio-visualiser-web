@@ -1,8 +1,8 @@
-// Styles supplémentaires : Spectrogramme, Lissajous, Blob, Particules.
+// Styles supplémentaires : Spectrogramme, Lissajous, Blob, Particules, Anneau.
 // Ils s'ajoutent à AV.DRAW (défini dans styles.js) et utilisent les mêmes aides (AV.gfx).
 window.AV = window.AV || {};
 {
-  const { TAU, rgb, rgba, hash, wob, drawCoverImg, mkCanvas, morphAt, shapeAt, shapeCut, shapeRho, smoothPath, shapePath } = AV.gfx;
+  const { TAU, rgb, rgba, hash, wob, drawCoverImg, mkCanvas, morphAt, shapeAt, shapeCut, shapeRho, smoothPath, shapePath, particles } = AV.gfx;
   const colorAt = (x, a) => AV.gfx.colorAt(x, a);
   const DRAW = AV.DRAW;
 
@@ -207,5 +207,71 @@ window.AV = window.AV || {};
       c.stroke(paths[g]);
     }
     drawCoverImg(c, cx, cy, S * 0.15 * (1 + 0.15 * A.bass * P.react));
+  };
+
+  // Anneau autour de la pochette : le spectre, en miroir gauche/droite (graves en haut), forme
+  // trois contours lisses (couleurs 1, 2, 3) décalés dans le temps comme un écho, autour de
+  // l'image centrale. Sans image, un disque vinyle tourne au centre.
+  DRAW.anneau = (c, W, H, u, A) => {
+    const P = AV.P, n = A.n, cx = W / 2, cy = H / 2, S = Math.min(W, H), M = 200;
+    const cs = +P.coverSize || 1, react = +P.react || 0;
+    const R0 = S * 0.17 * cs * (1 + 0.07 * A.bass * react + 0.05 * A.beat);
+    const w = AV.shape ? A.shapeW || 0 : 0, o = new Float32Array(4);
+    const SR = S * 0.27 * (+P.shapeSize || 1) * (1 + 0.08 * A.bass * react + 0.04 * A.beat);
+    particles(c, W, H, u, A, R0 * 1.25, 70);
+    // Valeur du spectre lissée sur les voisins ; x : 0 = graves, 1 = aigus (le haut du spectre, souvent vide, est écarté).
+    const spec = (v, x) => {
+      const b = Math.min(1, Math.max(0, x)) * (n - 1) * 0.72, i = Math.floor(b), f = b - i;
+      const g = k => v[Math.max(0, Math.min(n - 1, k))];
+      return ((g(i - 1) + 4 * g(i) + g(i + 1)) / 6) * (1 - f) + ((g(i) + 4 * g(i + 1) + g(i + 2)) / 6) * f;
+    };
+    const amp = S * 0.16 * (1 - 0.35 * w), rot = 0;
+    c.lineJoin = 'round';
+    for (let L = 2; L >= 0; L--) {
+      const v = (A.hist && A.hist[Math.min(A.hist.length - 1, L * 2)]) || A.v;
+      const pts = [], cuts = [];
+      let prevI = -1, firstI = -1;
+      for (let j = 0; j < M; j++) {
+        const x = j / M, a = rot + x * TAU - Math.PI / 2, side = x < 0.5 ? x * 2 : (1 - x) * 2;
+        const i = morphAt(a, w, R0, SR, o);
+        const e = (3 * u + Math.pow(spec(v, side), 1.7) * amp) * (1 + L * 0.22);
+        pts.push([cx + o[0] + o[2] * e, cy + o[1] + o[3] * e]);
+        cuts.push(shapeCut(prevI, i, w)); prevI = i; if (j === 0) firstI = i;
+      }
+      cuts[0] = shapeCut(prevI, firstI, w);
+      c.beginPath(); smoothPath(c, pts, cuts, true);
+      c.fillStyle = colorAt(L / 2, [0.92, 0.6, 0.42][L]); c.fill('evenodd');
+      if (L === 0) { c.strokeStyle = colorAt(0.15, 1); c.lineWidth = 2 * u * P.thick; c.stroke(); }
+    }
+    // Bord de l'anneau (cercle ↔ forme)
+    const ring = [], rcuts = [];
+    let pI = -1, fI = -1;
+    for (let j = 0; j < M; j++) {
+      const i = morphAt(rot + j / M * TAU - Math.PI / 2, w, R0, SR, o);
+      ring.push([cx + o[0], cy + o[1]]); rcuts.push(shapeCut(pI, i, w)); pI = i; if (j === 0) fI = i;
+    }
+    rcuts[0] = shapeCut(pI, fI, w);
+    c.beginPath(); smoothPath(c, ring, rcuts, true);
+    c.save(); c.globalCompositeOperation = 'destination-out'; c.fill('evenodd'); c.restore();   // trou au centre
+    c.strokeStyle = colorAt(1, 0.9); c.lineWidth = 3 * u * P.thick; c.stroke();
+    const k = 1 - w;
+    if (k <= 0.01) return;
+    if (AV.cover) { drawCoverImg(c, cx, cy, R0 * 0.96 / cs, k); return; }
+    // Disque vinyle : sillons, reflet qui tourne, étiquette aux couleurs de la palette
+    const r = R0 * 0.96, ang = A.travel * 1.2 + A.spin;
+    c.save(); c.globalAlpha *= k;
+    c.fillStyle = '#0c0c0e'; c.beginPath(); c.arc(cx, cy, r, 0, TAU); c.fill();
+    c.strokeStyle = 'rgba(255,255,255,0.06)'; c.lineWidth = Math.max(1, u);
+    for (let g = 0.42; g < 0.97; g += 0.045) { c.beginPath(); c.arc(cx, cy, r * g, 0, TAU); c.stroke(); }
+    for (const d of [0, Math.PI]) {
+      const sh = c.createRadialGradient(cx, cy, r * 0.4, cx, cy, r);
+      sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(0.7, `rgba(255,255,255,${0.06 + 0.06 * A.bass})`); sh.addColorStop(1, 'rgba(255,255,255,0)');
+      c.fillStyle = sh; c.beginPath(); c.moveTo(cx, cy); c.arc(cx, cy, r, ang + d, ang + d + 0.5); c.closePath(); c.fill();
+    }
+    const lab = c.createRadialGradient(cx, cy, 0, cx, cy, r * 0.36);
+    lab.addColorStop(0, P.c2); lab.addColorStop(1, P.c1);
+    c.fillStyle = lab; c.beginPath(); c.arc(cx, cy, r * 0.36, 0, TAU); c.fill();
+    c.fillStyle = '#0c0c0e'; c.beginPath(); c.arc(cx, cy, r * 0.035, 0, TAU); c.fill();
+    c.restore();
   };
 }

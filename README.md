@@ -38,7 +38,7 @@ Formats audio acceptés : tout ce que le navigateur décode (MP3, WAV, OGG, FLAC
 
 ## Fonctionnalités
 
-### Styles de visualisation (10)
+### Styles de visualisation (11)
 
 | Style | Description |
 |---|---|
@@ -52,6 +52,7 @@ Formats audio acceptés : tout ce que le navigateur décode (MP3, WAV, OGG, FLAC
 | **Lissajous** | Goniomètre stéréo (gauche contre droite), compressé pour rester lisible dans les passages calmes. |
 | **Blob** | Trois contours liquides emboîtés, déformés par le spectre. |
 | **Particules** | Des milliers de particules dans un champ de flux, chacune liée à une bande de fréquence. |
+| **Anneau** | Le classique des chaînes musicales : spectre en miroir en trois contours colorés (écho) autour de la pochette, ou d'un disque vinyle qui tourne sans image. |
 
 Réglages du rendu : sensibilité, lissage, réaction aux basses, densité, épaisseur, lueur, rotation, nombre de branches, miroir. Le panneau n'affiche que les réglages qui ont un effet sur le style choisi.
 
@@ -71,6 +72,7 @@ Importez un SVG (logo, silhouette, pictogramme) : **tous les styles** peuvent pr
 | Lissajous | Le repère devient le contour et la figure épouse la silhouette de la forme. |
 | Blob | Les trois contours liquides se posent sur la forme. |
 | Particules | Les particules sont attirées le long du contour et dessinent la forme. |
+| Anneau | L'anneau et ses échos épousent la forme. |
 
 Modes : **périodique** (intervalle, durée sur la forme, durée de transition), **sur les basses** (déclenché par un temps fort, au plus une fois par intervalle), **permanent** ou **désactivé**. La transition cercle ↔ forme est progressive, et les SVG à plusieurs tracés sont gérés.
 
@@ -83,12 +85,21 @@ Le visualiseur peut changer de style au fil du morceau, avec un **fondu enchaîn
 - Ordre **dans l'ordre** ou **au hasard** (le hasard est reproductible : l'aperçu et l'export donnent la même suite), et choix des styles inclus. Le morceau commence toujours par le style sélectionné.
 - Les changements prévus sont marqués sous la barre de lecture, et le style en cours est mis en évidence dans le panneau.
 
+### Thèmes et préréglages
+
+- **6 thèmes prêts à l'emploi** : Néon, Rétro VHS, Minimal, Synthwave, Lo-fi et Club. Un thème ne change que l'apparence (style, couleurs, lueur, effets, police, progression) ; le format, l'export, les images et l'enchaînement restent tels quels.
+- **Préréglages** : enregistrez vos réglages sous un nom, rappelez-les ou supprimez-les. Ils emportent aussi la forme SVG et le logo. Le titre, le sous-titre et l'extrait, propres au morceau, n'en font pas partie.
+- **Fichier** : « Exporter » télécharge un `.json` (images comprises), « Importer » ou un glisser-déposer le recharge.
+- **Lien de partage** : « Copier le lien » met tous les réglages dans l'adresse (`#p=…`, compressé). Rien n'est envoyé à un serveur, et les images n'y sont pas.
+- Chaque application peut être **annulée**, et « Tout réinitialiser » revient aux réglages par défaut. Les valeurs lues dans un fichier ou un lien sont vérifiées une à une.
+
 ### Couleurs, fond et images
 
 - 6 palettes prêtes, ou 3 couleurs et un fond libres.
 - **Image de référence** : ses couleurs dominantes (k-means) deviennent la palette ; « Autre combinaison » en propose une autre.
 - **Arrière-plan** : uni, halo réactif aux basses, ou image, avec mouvement lent façon Ken Burns et pulsation sur les basses.
-- **Image centrale** (pochette, logo) au centre des styles Cercles, Fractales, Psyché, Blob et Particules, en disque ou carré arrondi ; elle pulse avec les basses.
+- **Image centrale** (pochette, logo) au centre des styles Anneau, Cercles, Fractales, Psyché, Blob et Particules, en disque ou carré arrondi ; elle pulse avec les basses. « Ses couleurs » en tire la palette.
+- **Logo ou filigrane** (PNG, SVG…) dans un coin, taille et opacité réglables. Le titre et la progression se décalent pour ne pas le chevaucher.
 
 ### Temps forts et effets
 
@@ -97,7 +108,9 @@ Le visualiseur peut changer de style au fil du morceau, avec un **fondu enchaîn
 
 ### Texte et paroles
 
-- Titre et sous-titre : 6 polices (Sora, Montserrat, Bebas Neue, Playfair Display, Space Mono, Permanent Marker), 7 positions, couleur automatique ou de la palette, réaction au son. Barre de progression.
+- **Lecture des tags** à l'import : titre, artiste et pochette sont repris du fichier (ID3v1/v2 des MP3, MP4/M4A, FLAC, Ogg Vorbis, Opus, WAV, AIFF). Un titre saisi à la main n'est jamais écrasé, et une pochette choisie à la main non plus.
+- Titre et sous-titre : 6 polices (Sora, Montserrat, Bebas Neue, Playfair Display, Space Mono, Permanent Marker), 7 positions, couleur automatique ou de la palette, réaction au son.
+- **Progression** incrustée : ligne ou **onde du morceau** (la partie jouée prend la couleur 1), et minuteur (écoulé, écoulé / durée, restant), en bas ou en haut, taille réglable. Pour un extrait, elle peut suivre l'extrait ou le morceau entier.
 - **Paroles synchronisées** depuis un fichier `.lrc`, `.srt` ou `.vtt` : ligne courante et ligne suivante, en bas, au centre ou en haut, taille et décalage réglables.
 
 ### Format d'image
@@ -118,7 +131,7 @@ Paysage 16:9, vertical 9:16, story (texte remonté hors des zones couvertes par 
 
 - Panneau épuré : un réglage n'apparaît que s'il a un effet.
 - Bouton « Réinitialiser » par section, plein écran, raccourcis clavier.
-- Tous les réglages, la pochette, la forme SVG et les paroles sont mémorisés dans le navigateur.
+- Tous les réglages, la pochette, le logo, la forme SVG, les paroles et les préréglages sont mémorisés dans le navigateur.
 
 ---
 
@@ -129,7 +142,7 @@ Paysage 16:9, vertical 9:16, story (texte remonté hors des zones couvertes par 
 | Espace | Lecture / pause |
 | ← → | Reculer / avancer de 5 s (Maj : 1 s) |
 | Début | Revenir au début |
-| 1 … 9, 0 | Choisir un style |
+| 1 … 9, 0 | Choisir un des 10 premiers styles |
 | F | Plein écran |
 
 ---
@@ -166,14 +179,15 @@ index.html          structure de la page
 style.css           mise en page de l'interface
 fonts/fonts.css     polices embarquées (woff2 en data: URL), licences dans fonts/licences/
 js/media.js         palette extraite d'une image, lecture des SVG, lecture des paroles (.lrc, .srt, .vtt)
+js/tags.js          lecture des tags des fichiers audio (titre, artiste, pochette)
 js/analyse.js       FFT et analyse (bandes, temps forts, historiques, poids de la forme SVG)
-js/styles.js        6 premiers styles, forme SVG partagée, image centrale, fond, lueur, effets, texte, paroles, fondus
-js/styles-plus.js   styles Spectro, Lissajous, Blob et Particules
+js/styles.js        6 premiers styles, forme SVG partagée, image centrale, fond, lueur, effets, logo, texte, progression, paroles, fondus
+js/styles-plus.js   styles Spectro, Lissajous, Blob, Particules et Anneau
 js/sequence.js      enchaînement des styles (détection des changements de partie, fondus)
 js/webm.js          multiplexeur WebM (VP9 + alpha, Opus)
 js/export.js        encodage WebCodecs, multiplexage, écriture sur disque, lancement du Worker
 js/worker.js        Worker d'export (OffscreenCanvas)
-js/app.js           interface, lecture, démo synthétisée, raccourcis, export
+js/app.js           interface, lecture, thèmes et préréglages, démo synthétisée, raccourcis, export
 lib/mp4-muxer.js    bibliothèque de multiplexage MP4 (MIT)
 .github/workflows/  déploiement GitHub Pages
 ```
