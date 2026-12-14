@@ -31,6 +31,7 @@
       <div class="seekwrap">
         <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Position">
         <i class="seg hide" id="seg"></i>
+        <div class="ticks" id="seqticks" aria-hidden="true"></div>
       </div>
       <span id="tdur">0:00</span>
     </div>
@@ -70,6 +71,28 @@
     <section data-keys="style">
       <h2>Style</h2>
       <div class="styles" id="styles"></div>
+    </section>
+
+    <section data-keys="seqStyles">
+      <h2>Enchaînement des styles</h2>
+      <div class="grid2 seqgrid">
+        <label>Changer de style
+          <select data-k="seqMode">
+            <option value="off">Jamais</option>
+            <option value="music">Sur la musique</option>
+            <option value="timed">Régulier</option>
+          </select>
+        </label>
+        <label>Ordre
+          <select data-k="seqOrder">
+            <option value="list">Dans l'ordre</option>
+            <option value="random">Au hasard</option>
+          </select>
+        </label>
+      </div>
+      <div id="seqsliders"></div>
+      <div class="seqpick" id="seqpick" role="group" aria-label="Styles inclus dans l'enchaînement"></div>
+      <p class="hint" id="seqhint"></p>
     </section>
 
     <section data-keys="pal">
@@ -301,6 +324,7 @@
 <script src="js/analyse.js"></script>
 <script src="js/styles.js"></script>
 <script src="js/styles-plus.js"></script>
+<script src="js/sequence.js"></script>
 <script src="js/webm.js"></script>
 <script src="js/export.js"></script>
 <script src="js/app.js"></script>

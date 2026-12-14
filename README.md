@@ -1,72 +1,204 @@
 # Visualiseur audio web
 
-Une page HTML + JavaScript qui transforme un fichier audio en vidéo de visualisation (MP4 H.264, HEVC ou AV1, ou WebM transparent).
-Tout se passe dans le navigateur : pas de serveur, pas d'envoi de fichier, aucune requête vers l'extérieur (les polices sont embarquées dans `fonts/fonts.css`). L'application fonctionne hors ligne.
+Transformez un morceau de musique en vidéo de visualisation (spectre, ondes, formes, particules…), entièrement dans le navigateur.
 
-## Lancer
+- **100 % local** : HTML, CSS et JavaScript côté client. Pas de serveur, pas de build, pas d'envoi de fichier, aucune requête vers l'extérieur (même les polices sont embarquées). Fonctionne hors ligne.
+- **Export vidéo de qualité** : rendu image par image, encodé avec WebCodecs en MP4 (H.264, HEVC, AV1) ou en WebM transparent.
+- **Ce que vous voyez est ce qui sera exporté** : l'aperçu et l'export utilisent exactement le même calcul.
 
-Ouvrez `index.html` dans Chrome ou Edge (double-clic suffit, aucun build).
-Pour servir le dossier en local si vous préférez : `npx http-server .` puis http://localhost:8080.
+En ligne : https://psymon3.github.io/audio-visualiser-web/ (version de test de la branche `dev` : https://psymon3.github.io/audio-visualiser-web/dev/).
 
-## Ce que fait l'app
+---
 
-- Import par bouton ou glisser-déposer (MP3, WAV, OGG, FLAC, M4A… tout ce que le navigateur décode). Une démo de 16 s est synthétisée au démarrage.
-- 10 styles : **Barres** (spectre avec crêtes et reflet), **Ondes** (oscilloscope stéréo sur silhouette du spectre), **Cercles** (rayons autour d'un disque qui pulse sur les basses, particules), **Lignes** (paysage 3D de l'historique du spectre), **Fractales** (arbre à symétrie radiale piloté par basses, médiums et aigus), **Psyché** (kaléidoscope du spectre dans un tunnel de rétroaction : chaque image reprend la précédente agrandie, tournée et décalée en teinte ; zoom sur les basses, rotation sur les médiums, dérive des couleurs sur les aigus), **Spectro** (spectrogramme défilant sur 12 s, graves en bas ; en miroir, graves au centre), **Lissajous** (goniomètre stéréo gauche/droite, compressé pour rester lisible dans les passages calmes), **Blob** (trois contours liquides emboîtés déformés par le spectre), **Particules** (des milliers de particules dans un champ de flux, chacune liée à une bande de fréquence, projetées vers l'extérieur sur les temps forts).
-- Réglages : 6 palettes + 3 couleurs et fond libres, fond uni / halo réactif / image, sensibilité, lissage, réaction aux basses, densité, épaisseur, lueur, rotation, nombre de branches, miroir, titre et sous-titre, barre de progression. Les réglages sont mémorisés dans le navigateur.
-- **Temps forts** : détection des coups de basse (énergie brute des graves comparée à sa moyenne glissante + 1,4 écart type, réglée sur le pas de temps : même résultat à 24, 30 ou 60 img/s). Elle pilote les effets, le texte réactif et le mode « sur les basses » de la forme SVG. Un témoin s'allume à côté du titre « Effets ».
+## Sommaire
+
+1. [Démarrage rapide](#démarrage-rapide)
+2. [Fonctionnalités](#fonctionnalités)
+3. [Raccourcis clavier](#raccourcis-clavier)
+4. [Compatibilité](#compatibilité)
+5. [Comment ça marche](#comment-ça-marche)
+6. [Structure du projet](#structure-du-projet)
+7. [Développement et déploiement](#développement-et-déploiement)
+8. [Limites connues](#limites-connues)
+9. [Licences](#licences)
+
+---
+
+## Démarrage rapide
+
+1. Ouvrez `index.html` dans Chrome ou Edge : un double-clic suffit, aucune installation.
+   Pour servir le dossier en local (recommandé : l'export tourne alors en arrière-plan) : `npx http-server .` puis http://localhost:8080.
+2. Importez un fichier audio (bouton ou glisser-déposer sur l'aperçu). Une démo de 16 s est synthétisée au démarrage.
+3. Choisissez un format d'image, un style, des couleurs, des effets.
+4. Cliquez sur **Exporter** : la vidéo s'affiche dans la page, prête à être téléchargée.
+
+Formats audio acceptés : tout ce que le navigateur décode (MP3, WAV, OGG, FLAC, M4A, AAC…).
+
+---
+
+## Fonctionnalités
+
+### Styles de visualisation (10)
+
+| Style | Description |
+|---|---|
+| **Barres** | Spectre en barres avec crêtes et reflet au sol. |
+| **Ondes** | Oscilloscope stéréo sur une silhouette du spectre. |
+| **Cercles** | Rayons autour d'un disque qui pulse sur les basses, particules. |
+| **Lignes** | Paysage 3D de l'historique du spectre qui défile vers l'horizon. |
+| **Fractales** | Arbre à symétrie radiale : basses = taille, médiums = ouverture, aigus = feuillage. |
+| **Psyché** | Kaléidoscope du spectre dans un tunnel de rétroaction (zoom, rotation, dérive des couleurs). |
+| **Spectro** | Spectrogramme défilant sur 12 s, graves en bas (au centre en mode miroir). |
+| **Lissajous** | Goniomètre stéréo (gauche contre droite), compressé pour rester lisible dans les passages calmes. |
+| **Blob** | Trois contours liquides emboîtés, déformés par le spectre. |
+| **Particules** | Des milliers de particules dans un champ de flux, chacune liée à une bande de fréquence. |
+
+Réglages du rendu : sensibilité, lissage, réaction aux basses, densité, épaisseur, lueur, rotation, nombre de branches, miroir. Le panneau n'affiche que les réglages qui ont un effet sur le style choisi.
+
+### Forme vectorielle (SVG)
+
+Importez un SVG (logo, silhouette, pictogramme) : **tous les styles** peuvent prendre sa forme.
+
+| Style | Ce que fait la forme |
+|---|---|
+| Barres | La ligne de barres s'enroule sur le contour, chaque barre pousse le long de la normale. |
+| Ondes | L'onde et la silhouette du spectre s'enroulent autour du contour. |
+| Cercles | Les rayons se posent le long du contour. |
+| Lignes | Le paysage devient un tunnel de formes emboîtées qui s'éloignent. |
+| Fractales | Les arbres poussent depuis le contour, vers l'extérieur. |
+| Psyché | L'anneau central devient le contour, entouré du spectre ; la rétroaction en fait un tunnel. |
+| Spectro | La forme sert de pochoir : le spectrogramme n'apparaît qu'à l'intérieur. |
+| Lissajous | Le repère devient le contour et la figure épouse la silhouette de la forme. |
+| Blob | Les trois contours liquides se posent sur la forme. |
+| Particules | Les particules sont attirées le long du contour et dessinent la forme. |
+
+Modes : **périodique** (intervalle, durée sur la forme, durée de transition), **sur les basses** (déclenché par un temps fort, au plus une fois par intervalle), **permanent** ou **désactivé**. La transition cercle ↔ forme est progressive, et les SVG à plusieurs tracés sont gérés.
+
+### Enchaînement des styles
+
+Le visualiseur peut changer de style au fil du morceau, avec un **fondu enchaîné** : le style sortant s'efface en s'agrandissant légèrement pendant que le suivant apparaît (courbe douce, durée réglable de 0,3 à 6 s).
+
+- **Sur la musique** : les changements sont placés aux changements de partie (variation du niveau et du timbre sur quelques secondes), puis calés sur l'attaque la plus proche. Le réglage « Écart minimal » évite les changements trop rapprochés.
+- **Régulier** : un changement toutes les N secondes (4 à 60 s).
+- Ordre **dans l'ordre** ou **au hasard** (le hasard est reproductible : l'aperçu et l'export donnent la même suite), et choix des styles inclus. Le morceau commence toujours par le style sélectionné.
+- Les changements prévus sont marqués sous la barre de lecture, et le style en cours est mis en évidence dans le panneau.
+
+### Couleurs, fond et images
+
+- 6 palettes prêtes, ou 3 couleurs et un fond libres.
+- **Image de référence** : ses couleurs dominantes (k-means) deviennent la palette ; « Autre combinaison » en propose une autre.
+- **Arrière-plan** : uni, halo réactif aux basses, ou image, avec mouvement lent façon Ken Burns et pulsation sur les basses.
+- **Image centrale** (pochette, logo) au centre des styles Cercles, Fractales, Psyché, Blob et Particules, en disque ou carré arrondi ; elle pulse avec les basses.
+
+### Temps forts et effets
+
+- **Détection des temps forts** sur les basses, indépendante de la cadence (même résultat à 24, 30 ou 60 img/s). Un témoin s'allume à côté du titre « Effets ».
 - **Effets** : secousse de caméra, zoom pulsé, éclair, aberration chromatique (sur les temps forts), grain, vignette, lignes de balayage.
-- **Image centrale** (pochette, logo) : au centre des styles Cercles, Fractales, Psyché, Blob et Particules, en disque ou carré arrondi, taille réglable ; elle pulse avec les basses et s'efface quand Cercles prend la forme SVG. Mémorisée dans le navigateur.
-- **Image de fond animée** : zoom et panoramique lents (façon Ken Burns) et pulsation sur les basses, réglables.
-- **Texte** : six polices (Sora, Montserrat, Bebas Neue, Playfair Display, Space Mono, Permanent Marker), sept positions (haut, centre, bas ; gauche, centre, droite), couleur automatique ou reprise de la palette, réaction au son (le titre grossit et s'illumine sur les temps forts).
-- **Paroles synchronisées** : fichier `.lrc` (balises multiples et `[offset:]` gérées) ou `.srt` / `.vtt`, par bouton ou glisser-déposer. Ligne courante (coupée en deux si elle est trop longue) et ligne suivante en plus petit, en bas, au centre ou en haut ; taille et décalage réglables.
-- **Image de référence** : importez une photo ou une illustration ; ses couleurs dominantes sont extraites (k-means sur une version réduite de l'image) et deviennent les 3 couleurs et le fond du visualiseur. « Autre combinaison » propose un autre trio parmi les couleurs extraites.
-- **Forme vectorielle (SVG)** : importez un SVG (logo, silhouette, pictogramme ; bouton ou glisser-déposer). Le style **Cercles** se transforme par moments en ce contour : les rayons se posent le long du tracé, puis reviennent au cercle. Modes : périodique (intervalle, durée sur la forme, durée de transition), sur les basses (déclenché par un coup de basse marqué, au plus une fois par intervalle), permanent ou désactivé. La forme est aussi présente dans l'export MP4.
-- **Format d'image** : paysage 16:9, vertical 9:16, story (9:16 avec le texte remonté hors des zones couvertes par l'interface d'Instagram ou TikTok), carré 1:1, portrait 4:5, classique 4:3, cinéma 21:9, ou largeur × hauteur libres en pixels. La définition (720p, 1080p, 1440p, 4K) fixe le petit côté ; le bouton ⇄ inverse largeur et hauteur. La prévisualisation et l'export utilisent le même format, et chaque style s'adapte au rapport choisi. Les tailles libres sont ramenées aux limites de l'encodeur H.264 : dimensions paires, côtés de 144 à 4096 px, au plus 36 864 macroblocs (environ 9,4 millions de pixels, la 4K DCI).
-- Export : 24, 30 ou 60 img/s ; trois niveaux de qualité ; morceau entier ou **extrait précis** : début et fin en minutes:secondes (`1:30`, `1:30.5`, `1m30`) ou en secondes (`90`), vérifiés par rapport à la durée du morceau. Boutons « Position actuelle » pour prendre le point de lecture, raccourcis 15 / 30 / 60 s, « Écouter l'extrait », et repère de l'extrait sous la barre de lecture. La vidéo contient exactement ce passage (image et son) ; l'analyse est pré-roulée sur les 2 s précédentes pour que lissage, historique et rétroaction soient dans le même état qu'en lecture continue, et la barre de progression part de zéro.
-- **Fondus** d'entrée et de sortie (0 à 5 s) sur l'image (vers la couleur de fond, ou vers la transparence) et sur le son.
-- **Flou de mouvement** : chaque image est la moyenne de 3, 5 ou 8 sous-images réparties sur un obturateur à 180°. Rendu plus « cinéma », export d'autant plus long.
-- **Codecs** : H.264 (MP4), HEVC et AV1 (MP4, quand le navigateur sait les encoder ; les options indisponibles sont grisées), et **WebM VP9 transparent** : couche alpha encodée comme une seconde piste VP9 rangée dans les BlockAdditions (comme ffmpeg), audio Opus, aperçu sur damier. À superposer dans un logiciel de montage.
-- **Écriture directe dans un fichier** (Chrome, Edge) : la vidéo est écrite au fur et à mesure dans le fichier choisi, sans limite de mémoire.
-- **Rendu en arrière-plan** : l'analyse, le dessin (OffscreenCanvas) et l'encodage tournent dans un Worker, l'interface reste fluide. Si le Worker ne peut pas démarrer (page ouverte en `file://`), l'export se fait dans la page, avec le même résultat.
-- **Panneau épuré** : un réglage n'apparaît que s'il a un effet : Densité, Rotation, Branches, Miroir et Réaction aux basses selon le style choisi ; la section Image centrale pour les styles qui l'affichent, la section Forme SVG pour Cercles ; les options de l'image, de la forme et des paroles une fois le fichier importé ; police, couleur et réaction du texte s'il y a un titre ; grain, vignette et balayage hors export transparent.
-- **Ergonomie** : plein écran (bouton sur l'aperçu ou touche F), bouton « Réinitialiser » par section, raccourcis clavier (Espace, ← → par 5 s, Maj + ← → par 1 s, Début, 1 … 9 et 0 pour les styles).
 
-## Comment marche l'export
+### Texte et paroles
 
-Le rendu est **hors ligne, image par image** (pas une capture d'écran en temps réel), donc la qualité est constante et indépendante de la puissance de la machine : une machine lente met juste plus de temps.
+- Titre et sous-titre : 6 polices (Sora, Montserrat, Bebas Neue, Playfair Display, Space Mono, Permanent Marker), 7 positions, couleur automatique ou de la palette, réaction au son. Barre de progression.
+- **Paroles synchronisées** depuis un fichier `.lrc`, `.srt` ou `.vtt` : ligne courante et ligne suivante, en bas, au centre ou en haut, taille et décalage réglables.
 
-1. `js/analyse.js` calcule une FFT (4096 points, fenêtre de Hann) directement sur l'`AudioBuffer` décodé, à l'instant exact de chaque image. La prévisualisation utilise le même calcul, donc ce que vous voyez est ce qui sera exporté.
-2. `js/styles.js` dessine l'image sur un canvas à la résolution finale.
-3. `js/export.js` encode chaque image avec `VideoEncoder` (WebCodecs : H.264, HEVC, AV1 ou VP9), l'audio en **AAC 256 kb/s** avec `AudioEncoder` (repli automatique en Opus si l'AAC n'est pas disponible ; Opus en WebM), puis assemble le fichier avec [mp4-muxer](https://github.com/Vanilagy/mp4-muxer) 5.2.2 (copie locale dans `lib/`, licence MIT) ou avec `js/webm.js` (WebM avec alpha, SeekHead et Cues).
-4. Tout cela tourne dans `js/worker.js` quand c'est possible. En mémoire, le MP4 est « fast start » (index en tête) ; écrit directement sur le disque, l'index est en fin de fichier.
+### Format d'image
 
-Débit vidéo H.264 : 0,08 / 0,16 / 0,30 bit par pixel et par image (Standard / Haute / Maximale), soit environ 5 / 10 / 19 Mb/s en 1080p30. HEVC : 70 % de ce débit, AV1 : 65 %, VP9 : 90 % (plus un quart pour la couche alpha).
+Paysage 16:9, vertical 9:16, story (texte remonté hors des zones couvertes par Instagram ou TikTok), carré 1:1, portrait 4:5, classique 4:3, cinéma 21:9, ou taille libre. Définition 720p, 1080p, 1440p ou 4K. Chaque style s'adapte au rapport choisi.
+
+### Export
+
+- **Codecs** : H.264 (MP4), HEVC (MP4), AV1 (MP4), **WebM VP9 transparent** (couche alpha, à superposer dans un logiciel de montage). Les codecs que le navigateur ne sait pas encoder sont grisés.
+- 24, 30 ou 60 img/s ; trois niveaux de qualité.
+- Morceau entier ou **extrait précis** (début et fin en `1:30`, `1:30.5`, `1m30` ou `90`), avec écoute de l'extrait.
+- **Fondus** d'entrée et de sortie, à l'image et au son.
+- **Flou de mouvement** : moyenne de 3, 5 ou 8 sous-images par image.
+- **Écriture directe dans un fichier** (Chrome, Edge) : aucune limite de mémoire, idéal pour les longs morceaux en 4K.
+- **Rendu en arrière-plan** dans un Worker : l'interface reste fluide pendant l'export.
+
+### Ergonomie
+
+- Panneau épuré : un réglage n'apparaît que s'il a un effet.
+- Bouton « Réinitialiser » par section, plein écran, raccourcis clavier.
+- Tous les réglages, la pochette, la forme SVG et les paroles sont mémorisés dans le navigateur.
+
+---
+
+## Raccourcis clavier
+
+| Touche | Action |
+|---|---|
+| Espace | Lecture / pause |
+| ← → | Reculer / avancer de 5 s (Maj : 1 s) |
+| Début | Revenir au début |
+| 1 … 9, 0 | Choisir un style |
+| F | Plein écran |
+
+---
 
 ## Compatibilité
 
-- **Chrome / Edge (Windows, macOS)** : H.264 + AAC, le cas idéal.
-- **Chrome sous Linux** : pas d'encodeur AAC, l'audio sort en Opus dans le MP4 (lu par VLC, Chrome, Firefox, la plupart des lecteurs récents ; moins bien par certains logiciels Apple).
-- **Firefox récent** : export possible, audio en Opus.
-- **Safari** : dépend de la version (WebCodecs audio récent).
+| Navigateur | Export |
+|---|---|
+| Chrome / Edge (Windows, macOS) | H.264 + AAC, le cas idéal. HEVC selon le matériel. |
+| Chrome sous Linux | Pas d'encodeur AAC : audio en Opus dans le MP4 (lu par VLC, Chrome, Firefox ; moins bien par certains logiciels Apple). |
+| Firefox récent | Export possible, audio en Opus. |
+| Safari | Dépend de la version (WebCodecs audio récent). |
+
+L'écriture directe dans un fichier demande Chrome ou Edge (File System Access). Ouverte en `file://`, la page fonctionne entièrement, mais l'export se fait dans la page plutôt que dans un Worker.
+
+---
+
+## Comment ça marche
+
+Le rendu est **hors ligne, image par image** (pas une capture d'écran en temps réel) : la qualité est constante et ne dépend pas de la puissance de la machine, une machine lente met juste plus de temps.
+
+1. **Analyse** (`js/analyse.js`) : FFT de 4096 points (fenêtre de Hann) calculée directement sur l'`AudioBuffer`, à l'instant exact de chaque image ; bandes logarithmiques, basses / médiums / aigus, temps forts, historiques. Pour un extrait, l'analyse est pré-roulée sur les secondes qui précèdent pour que lissage, historique et rétroaction soient dans le même état qu'en lecture continue.
+2. **Rendu** (`js/styles.js`, `js/styles-plus.js`, `js/sequence.js`) : chaque image est dessinée sur un canvas (OffscreenCanvas dans le Worker) à la résolution finale, puis lueur, effets, texte, paroles et fondus. Pendant un enchaînement, les deux styles sont dessinés sur des calques séparés puis mélangés.
+3. **Encodage** (`js/export.js`) : vidéo avec `VideoEncoder`, audio en AAC 256 kb/s avec `AudioEncoder` (Opus en repli et pour le WebM), puis multiplexage avec [mp4-muxer](https://github.com/Vanilagy/mp4-muxer) ou `js/webm.js` (WebM avec alpha en BlockAdditions, SeekHead et Cues).
+
+Débit vidéo H.264 : 0,08 / 0,16 / 0,30 bit par pixel et par image (Standard / Haute / Maximale), soit environ 5 / 10 / 19 Mb/s en 1080p30. HEVC : 70 % de ce débit, AV1 : 65 %, VP9 : 90 % (plus un quart pour la couche alpha).
+
+---
+
+## Structure du projet
+
+```
+index.html          structure de la page
+style.css           mise en page de l'interface
+fonts/fonts.css     polices embarquées (woff2 en data: URL), licences dans fonts/licences/
+js/media.js         palette extraite d'une image, lecture des SVG, lecture des paroles (.lrc, .srt, .vtt)
+js/analyse.js       FFT et analyse (bandes, temps forts, historiques, poids de la forme SVG)
+js/styles.js        6 premiers styles, forme SVG partagée, image centrale, fond, lueur, effets, texte, paroles, fondus
+js/styles-plus.js   styles Spectro, Lissajous, Blob et Particules
+js/sequence.js      enchaînement des styles (détection des changements de partie, fondus)
+js/webm.js          multiplexeur WebM (VP9 + alpha, Opus)
+js/export.js        encodage WebCodecs, multiplexage, écriture sur disque, lancement du Worker
+js/worker.js        Worker d'export (OffscreenCanvas)
+js/app.js           interface, lecture, démo synthétisée, raccourcis, export
+lib/mp4-muxer.js    bibliothèque de multiplexage MP4 (MIT)
+.github/workflows/  déploiement GitHub Pages
+```
+
+---
+
+## Développement et déploiement
+
+- Aucune dépendance à installer, aucun build : on modifie les fichiers et on recharge la page.
+- **Branches** : `dev` pour le développement, `main` pour la version publiée (protégée, mise à jour par pull request depuis `dev`).
+- **GitHub Pages** (`.github/workflows/pages.yml`) : à chaque push sur `main` ou `dev`, le site est reconstruit ; `main` est servi à la racine, `dev` dans `/dev/`.
+- Pour déboguer dans la console : `AV.debug` donne accès à l'audio chargé, à la lecture et à l'analyseur ; `AV.P` contient tous les réglages.
+
+---
 
 ## Limites connues
 
 - Sans « Écrire directement dans un fichier », la vidéo est assemblée en mémoire : un morceau de 5 min en 4K qualité maximale dépasse 1 Go de RAM. Cochez l'option pour les longs morceaux en 4K.
 - L'export WebM transparent lit chaque image en mémoire (couleur non prémultipliée) : il est plus lent que le MP4, surtout en 4K.
+- Les polices ne couvrent que les alphabets latins (latin et latin étendu) ; les autres caractères s'affichent avec la police système.
 
-## Fichiers
+---
 
-```
-index.html        structure de la page
-style.css         mise en page de l'interface
-js/media.js       palette extraite d'une image, échantillonnage des SVG, lecture des paroles (.lrc, .srt)
-js/analyse.js     FFT et analyse (bandes, basses/médiums/aigus, temps forts, historiques, poids de la forme)
-js/styles.js      rendu des 6 premiers styles, image centrale, fond animé, lueur, effets, texte, paroles, fondus
-js/styles-plus.js styles Spectro, Lissajous, Blob et Particules
-js/webm.js        multiplexeur WebM (VP9 + alpha, Opus)
-js/export.js      encodage WebCodecs, multiplexage, écriture sur disque, lancement du Worker
-js/worker.js      Worker d'export (OffscreenCanvas)
-js/app.js         interface, lecture, démo synthétisée, raccourcis, export
-lib/mp4-muxer.js  bibliothèque de multiplexage MP4 (MIT)
-fonts/fonts.css   polices embarquées en woff2 (latin et latin étendu), licences dans fonts/licences/
-```
+## Licences
+
+- Code du projet : voir `LICENSE`.
+- [mp4-muxer](https://github.com/Vanilagy/mp4-muxer) 5.2.2 : MIT (`lib/mp4-muxer.LICENSE`).
+- Polices (paquets @fontsource 5.3.1) : SIL Open Font License 1.1 ; Permanent Marker : Apache 2.0 (`fonts/licences/`).

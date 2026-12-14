@@ -63,6 +63,102 @@ window.AV = window.AV || {};
     c.globalAlpha = 1;
   }
 
+
+  // ---------- Forme SVG partagée par plusieurs styles ----------
+  // Point de la forme au paramètre s ∈ [0, 1[ le long du tracé (départ en haut, sens horaire) :
+  // out = [x, y, nx, ny] en unités de la forme (rayon ~1), normale vers l'extérieur. Renvoie l'indice.
+  const tmpS = new Float32Array(4);
+  function shapeAt(s, out) {
+    const sh = AV.shape, m = sh.n, f0 = ((s % 1) + 1) % 1 * m;
+    let i = Math.floor(f0) % m, j = (i + 1) % m, f = f0 - Math.floor(f0);
+    if (sh.brk[j]) { j = i; f = 0; }
+    const P_ = sh.pts, N_ = sh.nrm;
+    out[0] = P_[i * 2] + (P_[j * 2] - P_[i * 2]) * f; out[1] = P_[i * 2 + 1] + (P_[j * 2 + 1] - P_[i * 2 + 1]) * f;
+    out[2] = N_[i * 2] + (N_[j * 2] - N_[i * 2]) * f; out[3] = N_[i * 2 + 1] + (N_[j * 2 + 1] - N_[i * 2 + 1]) * f;
+    return i;
+  }
+  // Cercle de rayon R ↔ forme de demi-taille SR, à l'angle a (0 = droite, sens horaire à l'écran), poids w.
+  // out = [x, y, dx, dy] relatif au centre (direction unitaire vers l'extérieur) ; renvoie l'indice de la forme.
+  function morphAt(a, w, R, SR, out) {
+    const ca = Math.cos(a), sa = Math.sin(a);
+    if (!AV.shape || w <= 0) { out[0] = ca * R; out[1] = sa * R; out[2] = ca; out[3] = sa; return -1; }
+    const i = shapeAt((a + Math.PI / 2) / TAU, tmpS);
+    let dx = (1 - w) * ca + w * tmpS[2], dy = (1 - w) * sa + w * tmpS[3];
+    const dl = Math.hypot(dx, dy) || 1;
+    out[0] = (1 - w) * ca * R + w * tmpS[0] * SR; out[1] = (1 - w) * sa * R + w * tmpS[1] * SR;
+    out[2] = dx / dl; out[3] = dy / dl;
+    return i;
+  }
+  // Faut-il couper le contour entre les indices i0 et i1 (un sous-tracé commence entre les deux) ?
+  function shapeCut(i0, i1, w) {
+    const sh = AV.shape;
+    if (!sh || w <= 0.3 || i0 < 0 || i1 < 0 || i0 === i1) return false;
+    if (sh.multi === undefined) sh.multi = sh.brk.indexOf(1, 1) > 0;
+    if (!sh.multi) return false;
+    for (let k = i0; k !== i1;) { k = (k + 1) % sh.n; if (sh.brk[k]) return true; }
+    return false;
+  }
+  // Rayon de la forme selon l'angle géométrique (enveloppe radiale, 256 secteurs), mis en cache.
+  function shapeRho(theta) {
+    const sh = AV.shape, B = 256;
+    if (!sh.rho) {
+      const r = new Float32Array(B), has = new Uint8Array(B);
+      for (let i = 0; i < sh.n; i++) {
+        const x = sh.pts[i * 2], y = sh.pts[i * 2 + 1], b = Math.floor(((Math.atan2(y, x) / TAU) % 1 + 1) % 1 * B) % B, d = Math.hypot(x, y);
+        if (d > r[b]) r[b] = d; has[b] = 1;
+      }
+      const idx = []; for (let b = 0; b < B; b++) if (has[b]) idx.push(b);
+      for (let b = 0; b < B && idx.length; b++) if (!has[b]) {   // secteurs vides : interpolation circulaire
+        let lo = idx[idx.length - 1] - B, hi = idx[0] + B;
+        for (const k of idx) { if (k < b) lo = k; else { hi = k; break; } }
+        const f = (b - lo) / (hi - lo); r[b] = r[(lo + B) % B] * (1 - f) + r[hi % B] * f;
+      }
+      sh.rho = new Float32Array(B);
+      for (let b = 0; b < B; b++) sh.rho[b] = (r[(b + B - 1) % B] + 2 * r[b] + r[(b + 1) % B]) / 4;
+    }
+    const x = ((theta / TAU) % 1 + 1) % 1 * B, b = Math.floor(x) % B, f = x - Math.floor(x);
+    return sh.rho[b] * (1 - f) + sh.rho[(b + 1) % B] * f;
+  }
+  // Contour brut de la forme (centre cx, cy, demi-taille SR), sous-tracés séparés.
+  function shapePath(p, cx, cy, SR) {
+    const sh = AV.shape;
+    for (let i = 0; i < sh.n; i++) {
+      const x = cx + sh.pts[i * 2] * SR, y = cy + sh.pts[i * 2 + 1] * SR;
+      if (sh.brk[i]) p.moveTo(x, y); else p.lineTo(x, y);
+    }
+  }
+  // Longueur du contour (unités de la forme), mise en cache.
+  function shapePerim() {
+    const sh = AV.shape;
+    if (sh.perim === undefined) {
+      let L = 0;
+      for (let i = 1; i < sh.n; i++) if (!sh.brk[i]) L += Math.hypot(sh.pts[i * 2] - sh.pts[i * 2 - 2], sh.pts[i * 2 + 1] - sh.pts[i * 2 - 1]);
+      sh.perim = L || TAU;
+    }
+    return sh.perim;
+  }
+  // Trace un contour lissé (courbes par les milieux) en tronçons ; closed : boucle si aucun tronçon coupé.
+  function smoothPath(p, pts, cuts, closed) {
+    const runs = []; let cur = [];
+    for (let j = 0; j < pts.length; j++) { if (cuts[j] && cur.length) { runs.push(cur); cur = []; } cur.push(pts[j]); }
+    if (cur.length) runs.push(cur);
+    if (closed && runs.length > 1 && !cuts[0]) { runs[0] = runs.pop().concat(runs[0]); }   // recoller la fin au début
+    const loop = closed && runs.length === 1;
+    for (const r of runs) {
+      if (r.length < 2) continue;
+      const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      if (loop) {
+        const s0 = mid(r[r.length - 1], r[0]); p.moveTo(s0[0], s0[1]);
+        for (let j = 0; j < r.length; j++) { const q = mid(r[j], r[(j + 1) % r.length]); p.quadraticCurveTo(r[j][0], r[j][1], q[0], q[1]); }
+        p.closePath();
+      } else {
+        p.moveTo(r[0][0], r[0][1]);
+        for (let j = 1; j < r.length - 1; j++) { const q = mid(r[j], r[j + 1]); p.quadraticCurveTo(r[j][0], r[j][1], q[0], q[1]); }
+        p.lineTo(r[r.length - 1][0], r[r.length - 1][1]);
+      }
+    }
+  }
+
   const DRAW = {
     // Barres de spectre, avec chapeaux de crête et reflet
     barres(c, W, H, u, A) {
@@ -71,6 +167,26 @@ window.AV = window.AV || {};
       const mir = P.mirror, maxH = mir ? Math.min(H * 0.36, W * 0.5) : Math.min(H * 0.54, W * 0.75);
       const base = mir ? H * 0.5 : H * 0.5 + maxH * 0.4;
       const r = 5 * u * P.thick, g = hGrad(c, W);
+      const w = AV.shape ? A.shapeW || 0 : 0;
+      if (w > 0) {
+        // Forme SVG : la ligne de base s'enroule sur le contour, chaque barre pousse le long de la normale.
+        const S = Math.min(W, H), SR = S * 0.3 * (+P.shapeSize || 1), q = new Float32Array(4);
+        const sw = Math.max(1.5 * u, shapePerim() * SR / n * 0.6), lw = bw + (sw - bw) * w;
+        const hh = maxH * (1 - w) + S * 0.17 * w, cap = 3 * u * P.thick, gap = 8 * u;
+        const bars = new Path2D(), caps = new Path2D();
+        for (let i = 0; i < n; i++) {
+          shapeAt((i + 0.5) / n, q);
+          const bx = m + i * slot + slot / 2, x0 = bx + (W / 2 + q[0] * SR - bx) * w, y0 = base + (H / 2 + q[1] * SR - base) * w;
+          let dx = q[2] * w, dy = -(1 - w) + q[3] * w; const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
+          const h = Math.max(2 * u, v[i] * hh), pkh = pk[i] * hh + gap;
+          bars.moveTo(x0 - (mir ? dx * h : 0), y0 - (mir ? dy * h : 0)); bars.lineTo(x0 + dx * h, y0 + dy * h);
+          caps.moveTo(x0 + dx * pkh, y0 + dy * pkh); caps.lineTo(x0 + dx * (pkh + cap), y0 + dy * (pkh + cap));
+          if (mir) { caps.moveTo(x0 - dx * pkh, y0 - dy * pkh); caps.lineTo(x0 - dx * (pkh + cap), y0 - dy * (pkh + cap)); }
+        }
+        c.strokeStyle = g; c.lineCap = 'round'; c.lineWidth = lw; c.stroke(bars);
+        c.lineCap = 'butt'; c.stroke(caps);
+        return;
+      }
       c.fillStyle = g;
       c.beginPath();
       for (let i = 0; i < n; i++) {
@@ -99,6 +215,50 @@ window.AV = window.AV || {};
     // Oscilloscope (gauche/droite) sur une silhouette de spectre
     ondes(c, W, H, u, A, au) {
       const P = AV.P, n = A.n, v = A.v, cy = H / 2, mir = P.mirror, Hu = Math.min(H, W * 0.75);
+      const w = AV.shape ? A.shapeW || 0 : 0;
+      if (w > 0) {
+        // Forme SVG : la silhouette du spectre et l'oscilloscope s'enroulent autour du contour.
+        const S = Math.min(W, H), SR = S * 0.3 * (+P.shapeSize || 1), q = new Float32Array(4), cx = W / 2;
+        const at = (s, xl, yl, e, out) => {            // mélange ligne (xl, yl) ↔ contour décalé de e le long de la normale
+          const i = shapeAt(s, q);
+          out[0] = xl + (cx + q[0] * SR + q[2] * e - xl) * w; out[1] = yl + (cy + q[1] * SR + q[3] * e - yl) * w;
+          return i;
+        };
+        const o = [0, 0], outer = [], inner = [], cuts = [];
+        let prevI = -1;
+        for (let i = 0; i < n; i++) {
+          const x = W * i / (n - 1), e = v[i] * S * 0.13, ii = at(i / n, x, cy - v[i] * Hu * 0.3, e, o);
+          outer.push([o[0], o[1]]);
+          at(i / n, x, mir ? cy + v[i] * Hu * 0.3 : cy, mir ? -e : 0, o); inner.push([o[0], o[1]]);
+          cuts.push(shapeCut(prevI, ii, w)); prevI = ii;
+        }
+        const band = new Path2D();
+        let st = 0;
+        for (let i = 1; i <= n; i++) if (i === n || cuts[i]) {       // une bande par sous-tracé
+          for (let k = st; k < i; k++) k === st ? band.moveTo(outer[k][0], outer[k][1]) : band.lineTo(outer[k][0], outer[k][1]);
+          for (let k = i - 1; k >= st; k--) band.lineTo(inner[k][0], inner[k][1]);
+          band.closePath(); st = i;
+        }
+        c.fillStyle = rgba(P.c3, 0.16); c.fill(band, 'evenodd');
+        const chs = au.ch.length > 1 ? [au.ch[1], au.ch[0]] : [au.ch[0]];
+        const len = Math.round(au.sr * 0.04), pts = Math.min(len, 900);
+        c.lineJoin = 'round'; c.lineCap = 'round';
+        chs.forEach((d, ci) => {
+          const top = ci === chs.length - 1, line = new Path2D();
+          let pi = -1;
+          for (let p = 0; p < pts; p++) {
+            const smp = (d[A.w0 + Math.floor(p * len / pts)] || 0) * au.gain * P.sens;
+            const taper = Math.sqrt(Math.sin(Math.PI * p / (pts - 1))) * (1 - w) + w;
+            const ii = at(p / pts, W * 0.04 + p / (pts - 1) * W * 0.92, cy - smp * Hu * 0.3 * taper, smp * S * 0.1, o);
+            if (!p || shapeCut(pi, ii, w)) line.moveTo(o[0], o[1]); else line.lineTo(o[0], o[1]);
+            pi = ii;
+          }
+          c.lineWidth = (top ? 3 : 2) * u * P.thick;
+          c.strokeStyle = top ? hGrad(c, W) : rgba(P.c2, 0.6);
+          c.stroke(line);
+        });
+        return;
+      }
       c.beginPath(); c.moveTo(0, cy);
       for (let i = 0; i < n; i++) c.lineTo(W * i / (n - 1), cy - v[i] * Hu * 0.3);
       if (mir) for (let i = n - 1; i >= 0; i--) c.lineTo(W * i / (n - 1), cy + v[i] * Hu * 0.3);
@@ -185,21 +345,36 @@ window.AV = window.AV || {};
     },
 
     // Paysage de lignes : l'historique du spectre défile vers l'horizon
+    // Avec une forme SVG, chaque ligne s'enroule le long du contour : le paysage devient un tunnel
+    // de formes emboîtées qui s'éloignent, le spectre poussant le contour vers l'extérieur.
     lignes(c, W, H, u, A) {
-      const P = AV.P, hs = A.hist, n = A.n, cx = W / 2, steps = 96;
+      const P = AV.P, hs = A.hist, n = A.n, cx = W / 2, S = Math.min(W, H);
+      const w = AV.shape ? A.shapeW || 0 : 0, steps = w > 0 ? 240 : 96;
       const Hu = Math.min(H, W * 0.75), top = (H - Hu) * 0.55;      // bande utile, un peu sous le centre si l'image est haute
+      const SR = S * 0.42 * (+P.shapeSize || 1), q = new Float32Array(4);
       for (let j = hs.length - 1; j >= 0; j--) {
         const d = j / 47, y0 = top + Hu * (0.86 - 0.6 * d), half = W * 0.44 * (1 - 0.42 * d), amp = Hu * 0.32 * (1 - 0.55 * d);
-        const sp = hs[j], line = new Path2D();
+        const k = 1 - 0.82 * d, scy = H / 2 - S * 0.06 * d;
+        const sp = hs[j], pts = [], cuts = [];
+        let prevI = -1;
         for (let p = 0; p <= steps; p++) {
           const x = -1 + 2 * p / steps, fi = (1 - Math.abs(x)) * (n - 1), i0 = Math.floor(fi), f = fi - i0;
           const val = sp[i0] * (1 - f) + sp[Math.min(n - 1, i0 + 1)] * f;
-          const y = y0 - val * amp * Math.pow(Math.sin(Math.PI * p / steps), 1.2);
-          p ? line.lineTo(cx + x * half, y) : line.moveTo(cx + x * half, y);
+          let X = cx + x * half, Y = y0 - val * amp * Math.pow(Math.sin(Math.PI * p / steps), 1.2);
+          if (w > 0) {
+            const i = shapeAt(p / steps, q), e = val * S * 0.12;
+            X += w * (cx + (q[0] * SR + q[2] * e) * k - X); Y += w * (scy + (q[1] * SR + q[3] * e) * k - Y);
+            cuts.push(shapeCut(prevI, i, w)); prevI = i;
+          } else cuts.push(false);
+          pts.push([X, Y]);
         }
-        const mask = new Path2D(line);
-        mask.lineTo(cx + half, H); mask.lineTo(cx - half, H); mask.closePath();
-        c.globalCompositeOperation = 'destination-out'; c.fill(mask);
+        const line = new Path2D();
+        pts.forEach((pt, i) => { if (!i || cuts[i]) line.moveTo(pt[0], pt[1]); else line.lineTo(pt[0], pt[1]); });
+        if (w < 0.5) {                       // paysage : chaque ligne cache celles qui sont derrière elle
+          const mask = new Path2D(line);
+          mask.lineTo(cx + half, H); mask.lineTo(cx - half, H); mask.closePath();
+          c.globalCompositeOperation = 'destination-out'; c.fill(mask);
+        }
         c.globalCompositeOperation = 'source-over';
         c.globalAlpha = 0.12 + 0.88 * Math.pow(1 - d, 0.8);
         c.strokeStyle = colorAt(d); c.lineWidth = (1 + 1.4 * (1 - d)) * u * P.thick; c.lineJoin = 'round';
@@ -216,14 +391,21 @@ window.AV = window.AV || {};
       const shrink = 0.66 + 0.1 * A.high, twist = 0.28 * Math.sin(A.travel * 0.7);
       const paths = Array.from({ length: D }, () => new Path2D()), leaves = new Path2D();
       const lr = (1 + A.high * 4) * u * P.thick;
+      // Forme SVG : les arbres poussent depuis le contour, vers l'extérieur.
+      const w = AV.shape ? A.shapeW || 0 : 0, SR = S * 0.24 * (+P.shapeSize || 1), q = new Float32Array(4);
       const br = (x, y, a, l, d) => {
         const x2 = x + Math.cos(a) * l, y2 = y + Math.sin(a) * l;
         paths[d].moveTo(x, y); paths[d].lineTo(x2, y2);
         if (d < D - 1) { br(x2, y2, a - spread + twist, l * shrink, d + 1); br(x2, y2, a + spread + twist, l * shrink, d + 1); }
         else { leaves.moveTo(x2 + lr, y2); leaves.arc(x2, y2, lr, 0, TAU); }
       };
-      for (let k = 0; k < arms; k++) br(cx, cy, A.spin + k * TAU / arms, base, 0);
+      for (let k = 0; k < arms; k++) {
+        const a = A.spin + k * TAU / arms;
+        if (w > 0) { morphAt(a, w, 0, SR, q); br(cx + q[0], cy + q[1], Math.atan2(q[3], q[2]), base * (1 - 0.4 * w), 0); }
+        else br(cx, cy, a, base, 0);
+      }
       c.lineCap = 'round';
+      if (w > 0) { const o = new Path2D(); shapePath(o, cx, cy, SR * w); c.strokeStyle = colorAt(0, 0.6 * w); c.lineWidth = 2 * u * P.thick; c.stroke(o); }
       for (let d = 0; d < D; d++) {
         c.strokeStyle = colorAt(d / (D - 1), 0.5 + 0.5 * (1 - d / D));
         c.lineWidth = Math.max(0.7 * u, (D - d) * 0.5 * u * P.thick);
@@ -263,6 +445,7 @@ window.AV = window.AV || {};
         for (let k = 0; k <= 6; k++) stroke.addColorStop(k / 6, `hsl(${(hue + k * 60) % 360},100%,62%)`);
       } else stroke = `hsl(${hue},100%,62%)`;
       c.strokeStyle = stroke; c.lineWidth = 2.2 * u * P.thick; c.lineJoin = 'round';
+      c.globalAlpha = 1 - 0.65 * (AV.shape ? A.shapeW || 0 : 0);
       const wedge = Math.PI * 2 / segs;
       for (let k = 0; k < segs; k++) {
         c.save(); c.translate(cx, cy); c.rotate(A.spin + k * wedge);
@@ -275,9 +458,32 @@ window.AV = window.AV || {};
         c.stroke();
         c.restore();
       }
-      c.beginPath(); c.arc(cx, cy, R0 * (1 + A.bass), 0, TAU);
-      c.strokeStyle = `hsl(${(hue + 180) % 360},100%,65%)`; c.lineWidth = 4 * u * P.thick; c.stroke();
-      drawCoverImg(c, cx, cy, S * 0.13 * (1 + 0.15 * A.bass * P.react));
+      c.globalAlpha = 1;
+      const w = AV.shape ? A.shapeW || 0 : 0;
+      if (w <= 0) {
+        c.beginPath(); c.arc(cx, cy, R0 * (1 + A.bass), 0, TAU);
+        c.strokeStyle = `hsl(${(hue + 180) % 360},100%,65%)`; c.lineWidth = 4 * u * P.thick; c.stroke();
+      } else {
+        // Forme SVG : l'anneau central devient le contour, entouré du spectre ; la rétroaction
+        // en fait un tunnel de formes qui grandissent et tournent.
+        const M = 360, SR = S * 0.2 * (+P.shapeSize || 1) * (1 + 0.25 * A.bass * P.react), o = new Float32Array(4);
+        const ring = [], spec = [], cuts = [];
+        let prevI = -1, firstI = -1;
+        for (let j = 0; j < M; j++) {
+          const a = j / M * TAU - Math.PI / 2, i = morphAt(a, w, R0 * (1 + A.bass), SR, o);
+          const b = j < M / 2 ? j * 2 / M : (M - j) * 2 / M, fi = b * (n - 1), i0 = Math.floor(fi), f = fi - i0;
+          const val = v[i0] * (1 - f) + v[Math.min(n - 1, i0 + 1)] * f, e = (6 * u + val * S * 0.14) * w;
+          ring.push([cx + o[0], cy + o[1]]); spec.push([cx + o[0] + o[2] * e, cy + o[1] + o[3] * e]);
+          cuts.push(shapeCut(prevI, i, w)); prevI = i; if (j === 0) firstI = i;
+        }
+        cuts[0] = shapeCut(prevI, firstI, w);          // fermeture : coupure si on passe d'un sous-tracé à l'autre
+        c.lineJoin = 'round';
+        c.beginPath(); smoothPath(c, spec, cuts, true);
+        c.strokeStyle = stroke; c.lineWidth = 2.6 * u * P.thick; c.stroke();
+        c.beginPath(); smoothPath(c, ring, cuts, true);
+        c.strokeStyle = `hsl(${(hue + 180) % 360},100%,65%)`; c.lineWidth = 4 * u * P.thick; c.stroke();
+      }
+      drawCoverImg(c, cx, cy, S * 0.13 * (1 + 0.15 * A.bass * P.react), 1 - w);
       // 3. mémoriser pour l'image suivante
       fc.clearRect(0, 0, W, H); fc.drawImage(c.canvas, 0, 0);
     },
@@ -286,7 +492,7 @@ window.AV = window.AV || {};
   const FILTER = (() => { try { return 'filter' in mkCanvas().getContext('2d'); } catch { return false; } })();
   AV.hasFilter = FILTER;
   AV.DRAW = DRAW;
-  AV.gfx = { TAU, rgb, rgba, frac, hash, wob, rr, hGrad, particles, colorAt: (x, a) => colorAt(x, a), drawCoverImg, mkCanvas, luminance };
+  AV.gfx = { TAU, rgb, rgba, frac, hash, wob, rr, hGrad, particles, colorAt: (x, a) => colorAt(x, a), drawCoverImg, mkCanvas, luminance, shapeAt, morphAt, shapeCut, shapeRho, smoothPath, shapePath, shapePerim };
 
   // Chaque cible (prévisualisation, export) a ses propres calques de travail.
   AV.makeSurface = () => {
@@ -454,9 +660,30 @@ window.AV = window.AV || {};
     if (layer.width !== W || layer.height !== H) { layer.width = W; layer.height = H; }
     lc.setTransform(1, 0, 0, 1, 0, 0); lc.globalAlpha = 1; lc.globalCompositeOperation = 'source-over';
     lc.clearRect(0, 0, W, H);
-    (DRAW[P.style] || DRAW.barres)(lc, W, H, u, A, au, t, surf);
-    if (P.style !== 'psyche') surf.fbStyle = null;
-    if (P.style !== 'flux') surf.flux = null;
+    // Enchaînement automatique : pendant un fondu, les deux styles sont dessinés chacun sur son
+    // calque puis mélangés (le sortant s'agrandit et s'efface, l'entrant arrive de légèrement plus petit).
+    const seq = AV.seqAt ? AV.seqAt(t) : null;
+    const sa = seq ? seq.a : P.style;
+    if (!seq || !seq.b) (DRAW[sa] || DRAW.barres)(lc, W, H, u, A, au, t, surf);
+    else {
+      const two = [[seq.a, 'la', 1 - seq.k, 1 + 0.07 * seq.k], [seq.b, 'lb', seq.k, 0.94 + 0.06 * seq.k]];
+      for (const [st, key, , ] of two) {
+        const cv = surf[key] || (surf[key] = mkCanvas()), cc = cv.getContext('2d');
+        if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+        cc.setTransform(1, 0, 0, 1, 0, 0); cc.globalAlpha = 1; cc.globalCompositeOperation = 'source-over';
+        cc.clearRect(0, 0, W, H);
+        (DRAW[st] || DRAW.barres)(cc, W, H, u, A, au, t, surf);
+      }
+      for (const [, key, alpha, sc] of two) {
+        lc.save(); lc.globalAlpha = alpha;
+        lc.translate(W / 2, H / 2); lc.scale(sc, sc); lc.translate(-W / 2, -H / 2);
+        lc.drawImage(surf[key], 0, 0); lc.restore();
+      }
+    }
+    const act = seq && seq.b ? [seq.a, seq.b] : [sa];
+    AV.liveStyle = seq ? (seq.b && seq.k > 0.5 ? seq.b : seq.a) : P.style;
+    if (!act.includes('psyche')) surf.fbStyle = null;
+    if (!act.includes('flux')) surf.flux = null;
 
     // Caméra : secousse et zoom pulsé sur les temps forts
     const shake = (+P.fxShake || 0) * A.beat, zoom = 1 + (+P.fxZoom || 0) * 0.08 * A.beat;

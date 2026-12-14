@@ -2,7 +2,7 @@
 // Ils s'ajoutent à AV.DRAW (défini dans styles.js) et utilisent les mêmes aides (AV.gfx).
 window.AV = window.AV || {};
 {
-  const { TAU, rgb, rgba, hash, wob, drawCoverImg, mkCanvas } = AV.gfx;
+  const { TAU, rgb, rgba, hash, wob, drawCoverImg, mkCanvas, morphAt, shapeAt, shapeCut, shapeRho, smoothPath, shapePath } = AV.gfx;
   const colorAt = (x, a) => AV.gfx.colorAt(x, a);
   const DRAW = AV.DRAW;
 
@@ -53,6 +53,20 @@ window.AV = window.AV || {};
     if (mir) for (let i = n - 1; i >= 0; i--) c.lineTo(x0 + A.v[i] * 40 * u * P.thick, top + Hu / 2 + (i + 0.5) / n * Hu / 2);
     c.strokeStyle = P.c3; c.lineWidth = 2 * u * P.thick; c.lineJoin = 'round'; c.stroke();
     c.fillStyle = rgba(P.c3, 0.5); c.fillRect(x0 - u, top, 2 * u, Hu);
+    // Forme SVG : elle sert de pochoir, le spectrogramme n'apparaît qu'à l'intérieur du contour.
+    const w = AV.shape ? A.shapeW || 0 : 0;
+    if (w > 0) {
+      const SR = Math.min(Hu, W - 2 * m) / 2 * 0.95 * (+P.shapeSize || 1), scx = W / 2, scy = top + Hu / 2;
+      const mk = surf.specMask || (surf.specMask = mkCanvas()), mc = mk.getContext('2d');
+      if (mk.width !== W || mk.height !== H) { mk.width = W; mk.height = H; }
+      mc.clearRect(0, 0, W, H);
+      mc.fillStyle = `rgba(0,0,0,${(1 - w).toFixed(3)})`; mc.fillRect(0, 0, W, H);
+      const sp = new Path2D(); shapePath(sp, scx, scy, SR);
+      mc.fillStyle = '#000'; mc.fill(sp, 'evenodd');
+      c.globalCompositeOperation = 'destination-in'; c.drawImage(mk, 0, 0);
+      c.globalCompositeOperation = 'source-over';
+      c.strokeStyle = rgba(P.c3, 0.55 * w); c.lineWidth = 2 * u * P.thick; c.stroke(sp);
+    }
   };
 
   // Lissajous (goniomètre) : gauche contre droite. Mono = trait vertical, stéréo large = nuage.
@@ -60,11 +74,23 @@ window.AV = window.AV || {};
     const P = AV.P, cx = W / 2, cy = H / 2, S = Math.min(W, H);
     const Lc = au.ch[0], Rc = au.ch[1] || au.ch[0], len = 2048, end = Math.max(len, Math.round(t * au.sr) + len / 2);
     const R = S * 0.36, g = au.gain * P.sens;
-    c.save(); c.translate(cx, cy); c.rotate(A.spin * 0.25);
+    // Forme SVG : le cercle de repère devient le contour, et la figure est étirée radialement
+    // pour que son enveloppe épouse la silhouette de la forme.
+    const w = AV.shape ? A.shapeW || 0 : 0, k = +P.shapeSize || 1;
+    c.save(); c.translate(cx, cy); c.rotate(A.spin * 0.25 * (1 - w));
     // Repères
-    c.strokeStyle = rgba(P.c2, 0.18); c.lineWidth = 1.5 * u * P.thick;
-    c.beginPath(); c.arc(0, 0, R * (1 + 0.08 * A.bass * P.react), 0, TAU); c.stroke();
+    c.strokeStyle = rgba(P.c2, 0.18 + 0.25 * w); c.lineWidth = 1.5 * u * P.thick;
+    const Rr = R * (1 + 0.08 * A.bass * P.react);
+    if (w > 0) {
+      const o = new Float32Array(4), pts = [], cuts = [];
+      let prevI = -1, firstI = -1;
+      for (let j = 0; j < 360; j++) { const i = morphAt(j / 360 * TAU - Math.PI / 2, w, Rr, Rr * k, o); pts.push([o[0], o[1]]); cuts.push(shapeCut(prevI, i, w)); prevI = i; if (j === 0) firstI = i; }
+      cuts[0] = shapeCut(prevI, firstI, w);
+      c.beginPath(); smoothPath(c, pts, cuts, true); c.stroke();
+    } else { c.beginPath(); c.arc(0, 0, Rr, 0, TAU); c.stroke(); }
+    c.globalAlpha = 1 - w;
     c.beginPath(); c.moveTo(-R, 0); c.lineTo(R, 0); c.moveTo(0, -R); c.lineTo(0, R); c.stroke();
+    c.globalAlpha = 1;
     // Trace en 8 tronçons, du plus ancien (pâle) au plus récent
     const segs = 8, step = 2, per = len / segs;
     c.lineJoin = 'round'; c.lineCap = 'round';
@@ -76,6 +102,7 @@ window.AV = window.AV || {};
         let x = (l - r) * 0.7071, y = -(l + r) * 0.7071;
         const m = Math.hypot(x, y), sc = m > 1e-6 ? R * Math.sqrt(Math.min(1.3, m * g)) / m : 0;
         x *= sc; y *= sc;
+        if (w > 0) { const f = 1 - w + w * shapeRho(Math.atan2(y, x)) * k; x *= f; y *= f; }
         j ? c.lineTo(x, y) : c.moveTo(x, y);
       }
       c.globalAlpha = 0.15 + 0.85 * (s + 1) / segs;
@@ -95,28 +122,30 @@ window.AV = window.AV || {};
       const a0 = v[Math.max(0, i - 1)], a1 = v[i], a2 = v[Math.min(n - 1, i + 1)], a3 = v[Math.min(n - 1, i + 2)];
       return ((a0 + a1 * 2 + a2) / 4) * (1 - f) + ((a1 + a2 * 2 + a3) / 4) * f;
     };
+    // Forme SVG : les trois contours se posent sur la forme (emboîtés), le spectre les pousse vers l'extérieur.
+    const w = AV.shape ? A.shapeW || 0 : 0, Mm = w > 0 ? 360 : M, o = new Float32Array(4);
     let inner = 0;
     for (let L = 2; L >= 0; L--) {
       const R = S * (0.13 + 0.055 * L) * (1 + 0.22 * A.bass * P.react + 0.06 * A.beat);
-      const amp = S * (0.13 - L * 0.025), rotS = A.spin * (L % 2 ? -1 : 1) * (1 + L * 0.35);
-      const pts = [];
-      for (let j = 0; j < M; j++) {
-        const a = rotS + j / M * TAU - Math.PI / 2;
-        const r = R + val(j) * amp + wob(A.travel * 2 + j * 0.21, L) * S * 0.012 * (1 + A.mid * 2);
-        pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]);
+      const SR = S * 0.27 * (+P.shapeSize || 1) * (1 + 0.14 * L) * (1 + 0.12 * A.bass * P.react + 0.04 * A.beat);
+      const amp = S * (0.13 - L * 0.025) * (1 - 0.45 * w), rotS = A.spin * (L % 2 ? -1 : 1) * (1 + L * 0.35) * (1 - w);
+      const pts = [], cuts = [];
+      let prevI = -1, firstI = -1;
+      for (let j = 0; j < Mm; j++) {
+        const a = rotS + j / Mm * TAU - Math.PI / 2, i = morphAt(a, w, R, SR, o);
+        const e = val(j * M / Mm) * amp + wob(A.travel * 2 + j * M / Mm * 0.21, L) * S * 0.012 * (1 + A.mid * 2);
+        pts.push([cx + o[0] + o[2] * e, cy + o[1] + o[3] * e]);
+        cuts.push(shapeCut(prevI, i, w)); prevI = i; if (j === 0) firstI = i;
       }
-      c.beginPath();
-      const mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
-      let s0 = mid(pts[M - 1], pts[0]); c.moveTo(s0[0], s0[1]);
-      for (let j = 0; j < M; j++) { const p = pts[j], q = mid(p, pts[(j + 1) % M]); c.quadraticCurveTo(p[0], p[1], q[0], q[1]); }
-      c.closePath();
-      const g = c.createRadialGradient(cx, cy, R * 0.2, cx, cy, R + amp);
+      cuts[0] = shapeCut(prevI, firstI, w);
+      c.beginPath(); smoothPath(c, pts, cuts, true);
+      const g = c.createRadialGradient(cx, cy, R * 0.2, cx, cy, Math.max(R, SR * w) + amp);
       g.addColorStop(0, colorAt(L / 2, 0.05)); g.addColorStop(1, colorAt(L / 2, L === 0 ? 0.85 : 0.35));
-      c.fillStyle = g; c.fill();
+      c.fillStyle = g; c.fill('evenodd');
       c.strokeStyle = colorAt(L / 2, 0.9); c.lineWidth = (L === 0 ? 3 : 1.5) * u * P.thick; c.stroke();
       if (L === 0) inner = R;
     }
-    drawCoverImg(c, cx, cy, inner * 0.82);
+    drawCoverImg(c, cx, cy, inner * 0.82, 1 - w);
   };
 
   // Particules dans un champ de flux : chaque particule suit un courant lisse ; sa vitesse,
@@ -136,6 +165,9 @@ window.AV = window.AV || {};
     const groups = 6, paths = Array.from({ length: groups }, () => new Path2D()), energy = new Float32Array(groups), cnt = new Float32Array(groups);
     for (let i = 0; i < n; i++) { const g = Math.min(groups - 1, Math.floor(i / n * groups)); energy[g] += v[i]; cnt[g]++; }
     for (let g = 0; g < groups; g++) energy[g] /= cnt[g] || 1;
+    // Forme SVG : chaque particule est attirée vers son point du contour (qui glisse lentement),
+    // poussée vers l'extérieur par sa bande de fréquence : le logo se dessine en particules.
+    const w = AV.shape ? A.shapeW || 0 : 0, SR = S * 0.36 * (+P.shapeSize || 1), q = new Float32Array(4);
     for (let i = 0; i < N; i++) {
       const b = i % n, e = v[b], g = Math.min(groups - 1, Math.floor(b / n * groups));
       let x = F.x[i], y = F.y[i];
@@ -144,16 +176,29 @@ window.AV = window.AV || {};
       let vx = Math.cos(ang) * sp, vy = Math.sin(ang) * sp;
       const dx = x - cx, dy = y - cy, dl = Math.hypot(dx, dy) || 1, push = S * 0.6 * A.beat * P.react * e;
       vx += dx / dl * push; vy += dy / dl * push;
+      if (w > 0) {
+        shapeAt(hash(i, 21) + tau * 0.02, q);
+        const off = (e * 0.16 + (hash(i, 22) - 0.5) * 0.04) * S, tx = cx + q[0] * SR + q[2] * off, ty = cy + q[1] * SR + q[3] * off;
+        let sx = (tx - x) * 5, sy = (ty - y) * 5;
+        const sl = Math.hypot(sx, sy), smax = S * 1.2;     // vitesse d'attraction plafonnée
+        if (sl > smax) { sx *= smax / sl; sy *= smax / sl; }
+        vx = vx * (1 - w * 0.8) + sx * w; vy = vy * (1 - w * 0.8) + sy * w;
+      }
       F.vx[i] = vx; F.vy[i] = vy;
       x += vx * dt; y += vy * dt; F.age[i] += dt;
       if (F.age[i] > F.life[i] || x < -20 || y < -20 || x > W + 20 || y > H + 20) {
         const k = ++F.gen[i];
         x = hash(i, k * 3 + 1) * W; y = hash(i, k * 3 + 2) * H; F.age[i] = 0; F.life[i] = 1.5 + hash(i, k * 3 + 3) * 3;
+        if (w > 0.5) {                      // renaissance près du contour
+          shapeAt(hash(i, 21) + tau * 0.02, q);
+          x = cx + q[0] * SR + (hash(i, k * 3 + 4) - 0.5) * S * 0.08; y = cy + q[1] * SR + (hash(i, k * 3 + 5) - 0.5) * S * 0.08;
+        }
       }
       F.x[i] = x; F.y[i] = y;
       const tl = 0.12 + 0.1 * e, fade = Math.min(1, F.age[i] * 3, (F.life[i] - F.age[i]) * 2);
       if (fade <= 0.05) continue;
-      paths[g].moveTo(x - vx * tl, y - vy * tl); paths[g].lineTo(x, y);
+      const tlen = Math.hypot(vx, vy) * tl, tk = tlen > S * 0.05 ? S * 0.05 / tlen : 1;   // traînée bornée
+      paths[g].moveTo(x - vx * tl * tk, y - vy * tl * tk); paths[g].lineTo(x, y);
     }
     c.lineCap = 'round';
     for (let g = 0; g < groups; g++) {

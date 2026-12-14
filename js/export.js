@@ -204,7 +204,8 @@ window.AV = window.AV || {};
     // Pré-roulage : l'analyse (et le rendu sur les 2 dernières secondes) tourne avant l'extrait,
     // pour que lissage, temps forts, historique, rétroaction et particules soient dans le même
     // état qu'en lisant le morceau depuis le début.
-    const preLen = Math.min(start, AV.P.style === 'spectro' ? PREROLL_LONG : PREROLL);
+    const usesSpectro = AV.P.style === 'spectro' || (AV.P.seqMode !== 'off' && (AV.P.seqStyles || []).includes('spectro'));
+    const preLen = Math.min(start, usesSpectro ? PREROLL_LONG : PREROLL);
     let prevT = start - 1 / fps;
     for (let j = Math.round(preLen * fps); j > 0; j--) {
       if (isCancelled()) await cancel(encs);
@@ -336,7 +337,7 @@ window.AV = window.AV || {};
       w.onerror = e => { done(); reject(new Error((e && e.message) || 'erreur du Worker')); };
       w.postMessage({
         type: 'start', base, fileHandle: o.fileHandle || null,
-        P: JSON.parse(JSON.stringify(AV.P)), shape: AV.shape || null, bgImage, cover, lyrics: AV.lyrics || null, fontCss: new URL(AV.FONT_CSS, document.baseURI).href,
+        P: JSON.parse(JSON.stringify(AV.P)), shape: AV.shape || null, bgImage, cover, lyrics: AV.lyrics || null, seqCuts: AV.seqCuts || null, fontCss: new URL(AV.FONT_CSS, document.baseURI).href,
       }, transfer);
     });
   }
