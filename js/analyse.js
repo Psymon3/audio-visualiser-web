@@ -61,7 +61,7 @@ window.AV = window.AV || {};
       if (this.v) { this.v.fill(0); this.peak.fill(0); }
       this.hist = []; this.spin = 0; this.travel = 0; this.acc = 0;
       this.bass = this.mid = this.high = this.level = 0;
-      this.shapeW = 0; this.shapeLin = 0; this.shapeT = 0; this.shapeIdle = 1e9; this.bassAvg = 0;
+      this.shapeW = 0; this.clar = 0; this.shapeLin = 0; this.shapeT = 0; this.shapeIdle = 1e9; this.bassAvg = 0;
       // Temps forts : énergie brute des basses, moyenne et écart type glissants (~1 s)
       this.lowE = 0; this.lowMean = 0; this.lowVar = 0; this.sinceBeat = 1e9;
       this.beat = 0; this.onset = false; this.beats = 0; this.dt = 1 / 60; this.lastT = NaN;
@@ -149,9 +149,13 @@ window.AV = window.AV || {};
       this.beatStep(nb ? eb / nb : 0, dt, adv);
       this.gridStep(t, adv);
       this.shapeStep(t, dt, adv);
+      // Lisibilité de la forme : 0 sans forme, jusqu'à « Lisibilité de la forme » quand elle est
+      // entièrement affichée. Les styles et les effets s'en servent pour se calmer autour du contour.
+      const cq = P.shapeClarity === undefined ? 0.7 : +P.shapeClarity || 0;
+      this.clar = this.shapeW * Math.min(1, Math.max(0, cq));
 
       if (adv) {
-        this.spin += dt * P.spin * (0.6 + this.level * 1.6);
+        this.spin += dt * P.spin * (0.6 + this.level * 1.6) * (1 - 0.8 * this.clar);
         this.travel += dt * (0.12 + this.level * 1.3);
         this.acc += dt;
         while (this.acc >= 1 / 30) {                 // historique à cadence fixe : 30 instantanés/s

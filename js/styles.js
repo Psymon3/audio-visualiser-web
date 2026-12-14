@@ -137,6 +137,22 @@ window.AV = window.AV || {};
     }
     return sh.perim;
   }
+  // Contour net de la forme, pour qu'elle reste lisible au milieu du visualiseur : un liseré
+  // couleur du fond (sauf export transparent) sous un trait dans la couleur de la palette la plus
+  // contrastée avec le fond. Son opacité suit le carré du poids de la forme et « Lisibilité de la forme ».
+  let CLEAR = false;
+  function shapeOutline(c, cx, cy, SR, A, u) {
+    const P = AV.P, w = AV.shape ? A.shapeW || 0 : 0, k = A.shapeW ? (A.clar || 0) / A.shapeW : 0;
+    const a = w * w * Math.min(1, 1.3 * k);
+    if (a < 0.01) return;
+    const p = new Path2D(); shapePath(p, cx, cy, SR);
+    const lb = luminance(P.bg), ink = [P.c1, P.c2, P.c3].reduce((b, x) => Math.abs(luminance(x) - lb) > Math.abs(luminance(b) - lb) ? x : b);
+    const lw = (1.5 + 2 * k) * u * P.thick;
+    c.save(); c.lineJoin = 'round'; c.lineCap = 'round';
+    if (!CLEAR) { c.globalAlpha = 0.55 * a; c.strokeStyle = P.bg; c.lineWidth = lw * 3.2; c.stroke(p); }
+    c.globalAlpha = a; c.strokeStyle = ink; c.lineWidth = lw; c.stroke(p);
+    c.restore();
+  }
   // Trace un contour lissé (courbes par les milieux) en tronçons ; closed : boucle si aucun tronçon coupé.
   function smoothPath(p, pts, cuts, closed) {
     const runs = []; let cur = [];
@@ -172,7 +188,7 @@ window.AV = window.AV || {};
         // Forme SVG : la ligne de base s'enroule sur le contour, chaque barre pousse le long de la normale.
         const S = Math.min(W, H), SR = S * 0.3 * (+P.shapeSize || 1), q = new Float32Array(4);
         const sw = Math.max(1.5 * u, shapePerim() * SR / n * 0.6), lw = bw + (sw - bw) * w;
-        const hh = maxH * (1 - w) + S * 0.17 * w, cap = 3 * u * P.thick, gap = 8 * u;
+        const cl = A.clar || 0, hh = maxH * (1 - w) + S * 0.17 * w * (1 - 0.35 * cl), cap = 3 * u * P.thick, gap = 8 * u;
         const bars = new Path2D(), caps = new Path2D();
         for (let i = 0; i < n; i++) {
           shapeAt((i + 0.5) / n, q);
@@ -184,7 +200,9 @@ window.AV = window.AV || {};
           if (mir) { caps.moveTo(x0 - dx * pkh, y0 - dy * pkh); caps.lineTo(x0 - dx * (pkh + cap), y0 - dy * (pkh + cap)); }
         }
         c.strokeStyle = g; c.lineCap = 'round'; c.lineWidth = lw; c.stroke(bars);
-        c.lineCap = 'butt'; c.stroke(caps);
+        c.globalAlpha = Math.max(0, 1 - 1.4 * cl);    // les chapeaux volants brouillent la silhouette
+        c.lineCap = 'butt'; c.stroke(caps); c.globalAlpha = 1;
+        shapeOutline(c, W / 2, H / 2, SR, A, u);
         return;
       }
       c.fillStyle = g;
@@ -218,7 +236,7 @@ window.AV = window.AV || {};
       const w = AV.shape ? A.shapeW || 0 : 0;
       if (w > 0) {
         // Forme SVG : la silhouette du spectre et l'oscilloscope s'enroulent autour du contour.
-        const S = Math.min(W, H), SR = S * 0.3 * (+P.shapeSize || 1), q = new Float32Array(4), cx = W / 2;
+        const S = Math.min(W, H), SR = S * 0.3 * (+P.shapeSize || 1), q = new Float32Array(4), cx = W / 2, calm = 1 - 0.4 * (A.clar || 0);
         const at = (s, xl, yl, e, out) => {            // mélange ligne (xl, yl) ↔ contour décalé de e le long de la normale
           const i = shapeAt(s, q);
           out[0] = xl + (cx + q[0] * SR + q[2] * e - xl) * w; out[1] = yl + (cy + q[1] * SR + q[3] * e - yl) * w;
@@ -227,7 +245,7 @@ window.AV = window.AV || {};
         const o = [0, 0], outer = [], inner = [], cuts = [];
         let prevI = -1;
         for (let i = 0; i < n; i++) {
-          const x = W * i / (n - 1), e = v[i] * S * 0.13, ii = at(i / n, x, cy - v[i] * Hu * 0.3, e, o);
+          const x = W * i / (n - 1), e = v[i] * S * 0.13 * calm, ii = at(i / n, x, cy - v[i] * Hu * 0.3, e, o);
           outer.push([o[0], o[1]]);
           at(i / n, x, mir ? cy + v[i] * Hu * 0.3 : cy, mir ? -e : 0, o); inner.push([o[0], o[1]]);
           cuts.push(shapeCut(prevI, ii, w)); prevI = ii;
@@ -249,7 +267,7 @@ window.AV = window.AV || {};
           for (let p = 0; p < pts; p++) {
             const smp = (d[A.w0 + Math.floor(p * len / pts)] || 0) * au.gain * P.sens;
             const taper = Math.sqrt(Math.sin(Math.PI * p / (pts - 1))) * (1 - w) + w;
-            const ii = at(p / pts, W * 0.04 + p / (pts - 1) * W * 0.92, cy - smp * Hu * 0.3 * taper, smp * S * 0.1, o);
+            const ii = at(p / pts, W * 0.04 + p / (pts - 1) * W * 0.92, cy - smp * Hu * 0.3 * taper, smp * S * 0.1 * calm, o);
             if (!p || shapeCut(pi, ii, w)) line.moveTo(o[0], o[1]); else line.lineTo(o[0], o[1]);
             pi = ii;
           }
@@ -257,6 +275,7 @@ window.AV = window.AV || {};
           c.strokeStyle = top ? hGrad(c, W) : rgba(P.c2, 0.6);
           c.stroke(line);
         });
+        shapeOutline(c, cx, cy, SR, A, u);
         return;
       }
       c.beginPath(); c.moveTo(0, cy);
@@ -331,9 +350,9 @@ window.AV = window.AV || {};
       c.fillStyle = core; c.beginPath(); c.arc(cx, cy, R0, 0, TAU); c.fill();
       drawCoverImg(c, cx, cy, R0 * 0.94, 1 - w);
       c.lineJoin = 'round';
-      outline(1); c.strokeStyle = P.c2; c.lineWidth = 4 * u * P.thick; c.stroke();
+      outline(1); c.strokeStyle = P.c2; c.lineWidth = (4 + 2 * (A.clar || 0)) * u * P.thick; c.stroke();
       const lw = Math.max(2 * u, TAU * R0 / n * 0.5) * Math.min(1.6, P.thick / 1.5) * (1 - 0.3 * w);
-      const len = S * 0.24 * (1 - 0.45 * w);
+      const len = S * 0.24 * (1 - 0.45 * w) * (1 - 0.3 * (A.clar || 0));
       c.lineCap = 'round'; c.lineWidth = lw;
       for (let i = 0; i < n; i++) {
         const b = i < n / 2 ? i * 2 : (n - 1 - i) * 2 + 1;      // spectre en miroir gauche/droite
@@ -362,7 +381,7 @@ window.AV = window.AV || {};
           const val = sp[i0] * (1 - f) + sp[Math.min(n - 1, i0 + 1)] * f;
           let X = cx + x * half, Y = y0 - val * amp * Math.pow(Math.sin(Math.PI * p / steps), 1.2);
           if (w > 0) {
-            const i = shapeAt(p / steps, q), e = val * S * 0.12;
+            const i = shapeAt(p / steps, q), e = val * S * 0.12 * (1 - 0.5 * (A.clar || 0));
             X += w * (cx + (q[0] * SR + q[2] * e) * k - X); Y += w * (scy + (q[1] * SR + q[3] * e) * k - Y);
             cuts.push(shapeCut(prevI, i, w)); prevI = i;
           } else cuts.push(false);
@@ -381,6 +400,7 @@ window.AV = window.AV || {};
         c.stroke(line);
       }
       c.globalAlpha = 1;
+      if (w > 0) shapeOutline(c, cx, H / 2, SR, A, u);
     },
 
     // Arbre fractal à symétrie radiale : basses = taille, médiums = ouverture, aigus = feuillage
@@ -392,7 +412,7 @@ window.AV = window.AV || {};
       const paths = Array.from({ length: D }, () => new Path2D()), leaves = new Path2D();
       const lr = (1 + A.high * 4) * u * P.thick;
       // Forme SVG : les arbres poussent depuis le contour, vers l'extérieur.
-      const w = AV.shape ? A.shapeW || 0 : 0, SR = S * 0.24 * (+P.shapeSize || 1), q = new Float32Array(4);
+      const w = AV.shape ? A.shapeW || 0 : 0, SR = S * 0.24 * (+P.shapeSize || 1), q = new Float32Array(4), cl = A.clar || 0;
       const br = (x, y, a, l, d) => {
         const x2 = x + Math.cos(a) * l, y2 = y + Math.sin(a) * l;
         paths[d].moveTo(x, y); paths[d].lineTo(x2, y2);
@@ -401,17 +421,18 @@ window.AV = window.AV || {};
       };
       for (let k = 0; k < arms; k++) {
         const a = A.spin + k * TAU / arms;
-        if (w > 0) { morphAt(a, w, 0, SR, q); br(cx + q[0], cy + q[1], Math.atan2(q[3], q[2]), base * (1 - 0.4 * w), 0); }
+        if (w > 0) { morphAt(a, w, 0, SR, q); br(cx + q[0], cy + q[1], Math.atan2(q[3], q[2]), base * (1 - 0.4 * w - 0.25 * cl), 0); }
         else br(cx, cy, a, base, 0);
       }
       c.lineCap = 'round';
       if (w > 0) { const o = new Path2D(); shapePath(o, cx, cy, SR * w); c.strokeStyle = colorAt(0, 0.6 * w); c.lineWidth = 2 * u * P.thick; c.stroke(o); }
       for (let d = 0; d < D; d++) {
-        c.strokeStyle = colorAt(d / (D - 1), 0.5 + 0.5 * (1 - d / D));
+        c.strokeStyle = colorAt(d / (D - 1), (0.5 + 0.5 * (1 - d / D)) * (1 - 0.35 * cl));
         c.lineWidth = Math.max(0.7 * u, (D - d) * 0.5 * u * P.thick);
         c.stroke(paths[d]);
       }
-      c.fillStyle = colorAt(1, Math.min(1, 0.3 + A.high * 1.5)); c.fill(leaves);
+      c.fillStyle = colorAt(1, Math.min(1, 0.3 + A.high * 1.5) * (1 - 0.5 * cl)); c.fill(leaves);
+      if (w > 0) shapeOutline(c, cx, cy, SR, A, u);
       const g = c.createRadialGradient(cx, cy, 0, cx, cy, base);
       g.addColorStop(0, rgba(P.c1, 0.6 * A.bass)); g.addColorStop(1, rgba(P.c1, 0));
       c.fillStyle = g; c.beginPath(); c.arc(cx, cy, base, 0, TAU); c.fill();
@@ -428,11 +449,12 @@ window.AV = window.AV || {};
       surf.fbStyle = 'psyche';
       // 1. rétroaction
       c.save();
-      c.globalAlpha = Math.pow(0.86 + 0.08 * Math.min(1, P.smooth), k);
+      const cl = A.clar || 0;                    // forme affichée : traînées plus courtes, tunnel plus calme
+      c.globalAlpha = Math.pow(0.86 + 0.08 * Math.min(1, P.smooth), k) * (1 - 0.4 * cl);
       if (FILTER) c.filter = `hue-rotate(${((3 + A.high * 25) * k).toFixed(1)}deg)`;
       c.translate(cx, cy);
       c.rotate((0.006 + 0.02 * A.mid) * Math.sign(P.spin || 1) * k);
-      const z = Math.pow(1.012 + 0.05 * A.bass * P.react, k);
+      const z = Math.pow(1.012 + 0.05 * A.bass * P.react * (1 - 0.6 * cl), k);
       c.scale(z, z);
       c.translate(-cx, -cy);
       c.drawImage(fb, 0, 0);
@@ -445,7 +467,7 @@ window.AV = window.AV || {};
         for (let k = 0; k <= 6; k++) stroke.addColorStop(k / 6, `hsl(${(hue + k * 60) % 360},100%,62%)`);
       } else stroke = `hsl(${hue},100%,62%)`;
       c.strokeStyle = stroke; c.lineWidth = 2.2 * u * P.thick; c.lineJoin = 'round';
-      c.globalAlpha = 1 - 0.65 * (AV.shape ? A.shapeW || 0 : 0);
+      c.globalAlpha = (1 - 0.65 * (AV.shape ? A.shapeW || 0 : 0)) * (1 - 0.5 * cl);
       const wedge = Math.PI * 2 / segs;
       for (let k = 0; k < segs; k++) {
         c.save(); c.translate(cx, cy); c.rotate(A.spin + k * wedge);
@@ -466,13 +488,13 @@ window.AV = window.AV || {};
       } else {
         // Forme SVG : l'anneau central devient le contour, entouré du spectre ; la rétroaction
         // en fait un tunnel de formes qui grandissent et tournent.
-        const M = 360, SR = S * 0.2 * (+P.shapeSize || 1) * (1 + 0.25 * A.bass * P.react), o = new Float32Array(4);
+        const M = 360, SR = S * 0.2 * (+P.shapeSize || 1) * (1 + 0.25 * A.bass * P.react * (1 - 0.6 * cl)), o = new Float32Array(4);
         const ring = [], spec = [], cuts = [];
         let prevI = -1, firstI = -1;
         for (let j = 0; j < M; j++) {
           const a = j / M * TAU - Math.PI / 2, i = morphAt(a, w, R0 * (1 + A.bass), SR, o);
           const b = j < M / 2 ? j * 2 / M : (M - j) * 2 / M, fi = b * (n - 1), i0 = Math.floor(fi), f = fi - i0;
-          const val = v[i0] * (1 - f) + v[Math.min(n - 1, i0 + 1)] * f, e = (6 * u + val * S * 0.14) * w;
+          const val = v[i0] * (1 - f) + v[Math.min(n - 1, i0 + 1)] * f, e = (6 * u + val * S * 0.14 * (1 - 0.4 * cl)) * w;
           ring.push([cx + o[0], cy + o[1]]); spec.push([cx + o[0] + o[2] * e, cy + o[1] + o[3] * e]);
           cuts.push(shapeCut(prevI, i, w)); prevI = i; if (j === 0) firstI = i;
         }
@@ -482,6 +504,7 @@ window.AV = window.AV || {};
         c.strokeStyle = stroke; c.lineWidth = 2.6 * u * P.thick; c.stroke();
         c.beginPath(); smoothPath(c, ring, cuts, true);
         c.strokeStyle = `hsl(${(hue + 180) % 360},100%,65%)`; c.lineWidth = 4 * u * P.thick; c.stroke();
+        shapeOutline(c, cx, cy, SR, A, u);
       }
       drawCoverImg(c, cx, cy, S * 0.13 * (1 + 0.15 * A.bass * P.react), 1 - w);
       // 3. mémoriser pour l'image suivante
@@ -492,7 +515,7 @@ window.AV = window.AV || {};
   const FILTER = (() => { try { return 'filter' in mkCanvas().getContext('2d'); } catch { return false; } })();
   AV.hasFilter = FILTER;
   AV.DRAW = DRAW;
-  AV.gfx = { TAU, rgb, rgba, frac, hash, wob, rr, hGrad, particles, colorAt: (x, a) => colorAt(x, a), drawCoverImg, mkCanvas, luminance, shapeAt, morphAt, shapeCut, shapeRho, smoothPath, shapePath, shapePerim };
+  AV.gfx = { TAU, rgb, rgba, frac, hash, wob, rr, hGrad, particles, colorAt: (x, a) => colorAt(x, a), drawCoverImg, mkCanvas, luminance, shapeAt, morphAt, shapeCut, shapeRho, smoothPath, shapePath, shapePerim, shapeOutline };
 
   // Chaque cible (prévisualisation, export) a ses propres calques de travail.
   AV.makeSurface = () => {
@@ -807,7 +830,9 @@ window.AV = window.AV || {};
   // opt.transparent : pas de fond (export WebM avec couche alpha).
   AV.render = (ctx, W, H, A, au, t, dur, surf, from = 0, opt = {}) => {
     const P = AV.P, u = Math.min(W, H) / 1080, light = luminance(P.bg) > 0.55, clear = !!opt.transparent;
-    PAL = [rgb(P.c1), rgb(P.c2), rgb(P.c3)];
+    PAL = [rgb(P.c1), rgb(P.c2), rgb(P.c3)]; CLEAR = clear;
+    // Pendant le retour à la forme, secousse, zoom, éclair et aberration s'atténuent pour la laisser lisible.
+    const calm = 1 - 0.85 * (A.clar || 0);
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
     if (clear) ctx.clearRect(0, 0, W, H);
     else {
@@ -856,13 +881,13 @@ window.AV = window.AV || {};
     if (!act.includes('flux')) surf.flux = null;
 
     // Caméra : secousse et zoom pulsé sur les temps forts
-    const shake = (+P.fxShake || 0) * A.beat, zoom = 1 + (+P.fxZoom || 0) * 0.08 * A.beat;
+    const shake = (+P.fxShake || 0) * A.beat * calm, zoom = 1 + (+P.fxZoom || 0) * 0.08 * A.beat * calm;
     const sx = wob(t * 9, 1) * shake * 24 * u, sy = wob(t * 9, 2) * shake * 24 * u, rot = wob(t * 7, 3) * shake * 0.012;
     const cam = shake > 0.001 || zoom > 1.0005;
     ctx.save();
     if (cam) { ctx.translate(W / 2 + sx, H / 2 + sy); ctx.rotate(rot); ctx.scale(zoom, zoom); ctx.translate(-W / 2, -H / 2); }
 
-    const chroma = +P.fxChroma || 0;
+    const chroma = (+P.fxChroma || 0) * calm;
     if (chroma > 0) {                     // aberration chromatique : copies rouge et cyan décalées
       const d = (3 + 10 * A.beat + 4 * A.bass) * u * chroma;
       ctx.globalCompositeOperation = light ? 'multiply' : 'lighter';
@@ -888,7 +913,7 @@ window.AV = window.AV || {};
     ctx.drawImage(layer, 0, 0);
     ctx.restore();
 
-    const flash = (+P.fxFlash || 0) * A.beat;
+    const flash = (+P.fxFlash || 0) * A.beat * calm;
     if (flash > 0.01) {                   // éclair sur les temps forts
       ctx.save();
       ctx.globalCompositeOperation = light || clear ? 'source-atop' : 'lighter';

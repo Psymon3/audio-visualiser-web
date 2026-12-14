@@ -29,8 +29,8 @@ En ligne : https://psymon3.github.io/audio-visualiser-web/ (version de test de l
 1. Ouvrez `index.html` dans Chrome ou Edge : un double-clic suffit, aucune installation.
    Pour servir le dossier en local (recommandé : l'export tourne alors en arrière-plan) : `npx http-server .` puis http://localhost:8080.
 2. Importez un fichier audio (bouton ou glisser-déposer sur l'aperçu). Une démo de 16 s est synthétisée au démarrage.
-3. Choisissez un format d'image, un style, des couleurs, des effets.
-4. Cliquez sur **Exporter** : la vidéo s'affiche dans la page, prête à être téléchargée.
+3. Réglez le visualiseur dans les onglets du panneau : **Style**, **Animation**, **Couleurs**, **Texte**. Survolez (ou touchez) le **?** à côté d'un réglage pour savoir ce qu'il fait.
+4. Dans l'onglet **Export**, choisissez le format d'image puis cliquez sur **Exporter** : la vidéo s'affiche dans la page, prête à être téléchargée.
 
 Formats audio acceptés : tout ce que le navigateur décode (MP3, WAV, OGG, FLAC, M4A, AAC…).
 
@@ -75,6 +75,8 @@ Importez un SVG (logo, silhouette, pictogramme) : **tous les styles** peuvent pr
 | Anneau | L'anneau et ses échos épousent la forme. |
 
 Modes : **périodique** (intervalle, durée sur la forme, durée de transition), **sur les basses** (déclenché par un temps fort, au plus une fois par intervalle), **permanent** ou **désactivé**. La transition cercle ↔ forme est progressive, et les SVG à plusieurs tracés sont gérés.
+
+**Lisibilité de la forme** (70 % par défaut) : pendant que la forme est affichée, le visualiseur se calme pour qu'elle reste reconnaissable. Un contour net, dans la couleur de la palette la plus contrastée avec le fond et souligné d'un liseré, est tracé par-dessus. L'amplitude du spectre autour du contour et la rotation diminuent. Secousse, zoom, éclair et aberration s'atténuent. Selon le style, les chapeaux des barres s'effacent, les arbres fractals raccourcissent, les traînées psychédéliques et la traînée du Lissajous se réduisent, et l'intérieur du pochoir du spectrogramme est légèrement teinté. À 0 %, rien ne change.
 
 ### Enchaînement des styles
 
@@ -132,6 +134,8 @@ Paysage 16:9, vertical 9:16, story (texte remonté hors des zones couvertes par 
 
 ### Ergonomie
 
+- Panneau en **cinq onglets** (Style, Animation, Couleurs, Texte, Export) qui défile seul à côté de l'aperçu : sur un écran d'ordinateur, l'aperçu et la lecture restent toujours visibles. L'onglet ouvert est mémorisé, et l'onglet Export affiche l'avancement d'un export en cours.
+- **Infobulles** : un **?** à côté de chaque réglage explique ce qu'il fait (survol, toucher, ou focus au clavier). Les boutons de style décrivent aussi leur style au survol.
 - Panneau épuré : un réglage n'apparaît que s'il a un effet.
 - Bouton « Réinitialiser » par section, plein écran, raccourcis clavier.
 - Tous les réglages, la pochette, le logo, la forme SVG, les paroles et les préréglages sont mémorisés dans le navigateur.
@@ -185,14 +189,14 @@ js/media.js         palette extraite d'une image, lecture des SVG, lecture des p
 js/tags.js          lecture des tags des fichiers audio (titre, artiste, pochette)
 js/tempo.js         détection du tempo et grille des temps
 js/bgvideo.js       vidéo de fond : démultiplexage MP4 et décodage image par image (WebCodecs)
-js/analyse.js       FFT et analyse (bandes, temps forts, historiques, poids de la forme SVG)
+js/analyse.js       FFT et analyse (bandes, temps forts, historiques, poids et lisibilité de la forme SVG)
 js/styles.js        6 premiers styles, forme SVG partagée, image centrale, fond, lueur, effets, logo, texte, progression, paroles, fondus
 js/styles-plus.js   styles Spectro, Lissajous, Blob, Particules et Anneau
 js/sequence.js      enchaînement des styles (détection des changements de partie, fondus)
 js/webm.js          multiplexeur WebM (VP9 + alpha, Opus)
 js/export.js        encodage WebCodecs, multiplexage, écriture sur disque, lancement du Worker
 js/worker.js        Worker d'export (OffscreenCanvas)
-js/app.js           interface, lecture, thèmes et préréglages, démo synthétisée, raccourcis, export
+js/app.js           interface (onglets, infobulles), lecture, thèmes et préréglages, démo synthétisée, raccourcis, export
 lib/mp4-muxer.js    bibliothèque de multiplexage MP4 (MIT)
 .github/workflows/  déploiement GitHub Pages
 ```
