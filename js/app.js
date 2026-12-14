@@ -35,7 +35,7 @@
     ['spin', 'Rotation', -1, 1, 0.05, 0.15],
     ['sym', 'Branches', 3, 12, 1, 6],
   ];
-  const BG_SLIDERS = [['bgMotion', 'Mouvement de l\'image de fond', 0, 1, 0.05, 0.5]];
+  const BG_SLIDERS = [['bgMotion', 'Mouvement du fond', 0, 1, 0.05, 0.5], ['bgDim', 'Assombrir le fond', 0, 0.9, 0.05, 0.55]];
   const COVER_SLIDERS = [['coverSize', 'Taille de l\'image', 0.5, 1.6, 0.05, 1]];
   const FX_SLIDERS = [
     ['fxShake', 'Secousse', 0, 1, 0.05, 0],
@@ -100,9 +100,9 @@
     progBar: 'line', progTime: 'none', progPos: 'bottom', progRef: 'video', logoPos: 'tr',
     res: '1920x1080', fmt: '169', scale: '1080', fps: '30', q: 'high', range: 'all', cutA: 0, cutB: 30,
     shapeMode: 'cycle', refCols: null, refCombo: 0, refThumb: '',
-    coverShape: 'circle', font: 'Sora', textColor: 'auto', lyrPos: 'bottom',
+    coverShape: 'circle', font: 'Sora', textColor: 'auto', lyrPos: 'bottom', lyrMode: 'line',
     codec: 'avc', mblur: '1', toDisk: false,
-    seqMode: 'off', seqOrder: 'list', seqStyles: STYLES.map(x => x[0]),
+    seqMode: 'off', seqOrder: 'list', seqStyles: STYLES.map(x => x[0]), beatSrc: 'onset', beatDiv: '1',
   };
   ALL_SLIDERS.concat(SHAPE_SLIDERS).forEach(s => { DEF[s[0]] = s[5]; });
   let saved = {};
@@ -222,11 +222,74 @@
     Object.assign(P, { pal: +b.dataset.pal, c1: p.c[0], c2: p.c[1], c3: p.c[2], bg: p.bg });
     persist(); syncUI();
   });
+  const isVideo = f => /^video\//.test(f.type) || /\.(mp4|m4v|mov|webm|mkv)$/i.test(f.name);
   $('#bgfile').addEventListener('change', async e => {
     const f = e.target.files[0]; if (!f) return;
+    if (isVideo(f)) { await loadBgVideo(f); e.target.value = ''; return; }
     try { AV.bgImage = await createImageBitmap(f); P.bgMode = 'image'; persist(); syncUI(); }
     catch { status('Image illisible.', true); }
   });
+
+  // ---------- Vidéo de fond en boucle ----------
+  // Aperçu : un élément <video> muet, recalé sur la position de lecture. Export : le fichier MP4 est
+  // décodé image par image (js/bgvideo.js) ; pour les autres formats, la <video> est positionnée à chaque image.
+  const bgVideoEl = document.createElement('video');
+  bgVideoEl.muted = true; bgVideoEl.loop = true; bgVideoEl.playsInline = true; bgVideoEl.preload = 'auto';
+  bgVideoEl.setAttribute('aria-hidden', 'true'); bgVideoEl.className = 'bgv';
+  screen.prepend(bgVideoEl);
+  // Stockage local des fichiers trop gros pour localStorage (IndexedDB)
+  const idb = (mode, fn) => new Promise((res, rej) => {
+    const r = indexedDB.open('visualiseur-audio', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('files');
+    r.onerror = () => rej(r.error);
+    r.onsuccess = () => {
+      const tx = r.result.transaction('files', mode), q = fn(tx.objectStore('files'));
+      tx.oncomplete = () => { res(q && q.result); r.result.close(); }; tx.onerror = () => rej(tx.error);
+    };
+  });
+  const idbPut = (k, v) => idb('readwrite', st => st.put(v, k)).catch(() => {});
+  const idbGet = k => idb('readonly', st => st.get(k)).catch(() => null);
+  const idbDel = k => idb('readwrite', st => st.delete(k)).catch(() => {});
+  async function setBgVideo(file, activate) {
+    const url = URL.createObjectURL(file), old = AV.bgVideoSrc;
+    bgVideoEl.src = url;
+    await new Promise((res, rej) => { bgVideoEl.onloadeddata = res; bgVideoEl.onerror = () => rej(new Error('format que ce navigateur ne lit pas')); });
+    if (old && old.url) URL.revokeObjectURL(old.url);
+    let buf = null;
+    try {
+      const b = await file.arrayBuffer(), info = AV.demuxMp4(b);
+      if (info && typeof VideoDecoder === 'function' && (await VideoDecoder.isConfigSupported(info.config)).supported) buf = b;
+    } catch { /* pas un MP4 décodable : repli */ }
+    AV.bgVideoSrc = { url, buf, name: file.name, size: file.size };
+    AV.bgVideo = { frame: bgVideoEl, get w() { return bgVideoEl.videoWidth; }, get h() { return bgVideoEl.videoHeight; } };
+    if (activate) P.bgMode = 'video';
+    persist(); syncUI();
+  }
+  async function loadBgVideo(f) {
+    try { await setBgVideo(f, true); idbPut('bgvideo', f); status(''); }
+    catch (err) { status(`Vidéo de fond inutilisable : ${(err && err.message) || err}.`, true); }
+  }
+  $('#bgvclear').addEventListener('click', () => {
+    if (AV.bgVideoSrc) URL.revokeObjectURL(AV.bgVideoSrc.url);
+    AV.bgVideoSrc = null; AV.bgVideo = null; bgVideoEl.removeAttribute('src'); bgVideoEl.load();
+    if (P.bgMode === 'video') P.bgMode = 'grad';
+    idbDel('bgvideo'); persist(); syncUI();
+  });
+  idbGet('bgvideo').then(f => { if (f) setBgVideo(f, false).catch(() => {}); });
+  // Recale la vidéo sur la position de lecture (t modulo sa durée).
+  function syncBgVideo(t, on) {
+    const v = bgVideoEl, d = v.duration;
+    if (!on || !AV.bgVideo || !(d > 0)) { if (!v.paused) v.pause(); return; }
+    const vt = ((t % d) + d) % d;
+    let diff = Math.abs(v.currentTime - vt); diff = Math.min(diff, d - diff);
+    if (playing) {
+      if (v.paused) { v.currentTime = vt; v.play().catch(() => {}); }
+      else if (diff > 0.25) v.currentTime = vt;
+    } else {
+      if (!v.paused) v.pause();
+      if (diff > 0.02 && !v.seeking) v.currentTime = vt;
+    }
+  }
 
   // ---------- Image de référence (palette) ----------
   function applyRef() {
@@ -458,7 +521,9 @@
     show('textColor', hasText); show('textReact', hasText);
     show('font', hasText || hasLyr);
     // Paroles : réglages seulement avec un fichier chargé
-    show('lyrPos', !!AV.lyrics);
+    show('lyrPos', !!AV.lyrics); show('lyrMode', hasLyr);
+    // Tempo : la cadence n'a de sens qu'avec la grille
+    show('beatDiv', P.beatSrc === 'tempo' && !!AV.tempo);
     $('#lyrsliders').classList.toggle('hide', !hasLyr);
     // Progression : position et taille seulement si quelque chose est affiché ; repère seulement pour un extrait
     const prog = P.progBar !== 'none' || P.progTime !== 'none';
@@ -507,14 +572,29 @@
   function syncExtras() {
     syncSeq();
     syncVisibility();
-    $('#bgsliders').classList.toggle('hide', P.bgMode !== 'image');
+    const bgMedia = (P.bgMode === 'image' && AV.bgImage) || (P.bgMode === 'video' && AV.bgVideo);
+    $('#bgsliders').classList.toggle('hide', !bgMedia);
+    $('#bgvbox').classList.toggle('hide', !AV.bgVideoSrc);
+    if (AV.bgVideoSrc) $('#bgvname').textContent = `${AV.bgVideoSrc.name} · ${fmtT(bgVideoEl.duration || 0)} en boucle`;
+    const bh = P.bgMode === 'video' ? (!AV.bgVideoSrc ? 'Choisissez une vidéo (MP4, WebM, MOV…) : elle tourne en boucle derrière le visualiseur, sans son.'
+      : AV.bgVideoSrc.buf ? 'La vidéo est décodée image par image à l\'export : elle reste calée sur la musique.'
+      : 'Ce format n\'est pas décodable image par image : l\'export se fera dans la page, plus lentement. Un MP4 (H.264) est idéal.')
+      : P.bgMode === 'image' && !AV.bgImage ? 'Choisissez une image de fond.' : '';
+    $('#bghint').textContent = bh; $('#bghint').classList.toggle('hide', !bh);
     $('#coverbox').classList.toggle('hide', !AV.cover);
     if (AV.cover) { $('#coverthumb').src = coverURL; $('#covername').textContent = coverName; }
     $('#logobox').classList.toggle('hide', !AV.logo);
     if (AV.logo) { if ($('#logothumb').getAttribute('src') !== logoData) $('#logothumb').src = logoData; $('#logoname').textContent = logoName; }
     $('#lyrbox').classList.toggle('hide', !AV.lyrics);
     $('#lyrname').textContent = AV.lyrics ? `${lyrName} · ${AV.lyrics.filter(l => l.text).length} lignes` : '';
-    $('#lyrhint').textContent = AV.lyrics ? 'Ajustez le décalage si les paroles arrivent trop tôt ou trop tard.' : 'Importez un fichier .lrc ou .srt : les paroles s\'affichent ligne par ligne, avec la suivante en plus petit.';
+    const T = AV.tempo, bpm = T && Math.round(T.bpm);
+    $('#tempohint').textContent = !T ? 'Secousse, zoom, éclair et aberration réagissent aux attaques détectées sur les basses.' + (P.beatSrc === 'tempo' ? ' Tempo non détecté sur ce morceau : la grille est indisponible.' : '')
+      : P.beatSrc === 'tempo' ? `Tempo détecté : ${bpm} BPM. Les effets et les pulsations des styles tombent sur la grille. Si le tempo semble doublé ou divisé par deux, changez la cadence.`
+      : `Tempo détecté : ${bpm} BPM. Les effets réagissent aux attaques des basses ; « Tempo » les cale sur les temps et les mesures.`;
+    const timed = AV.lyrics && AV.lyrics.some(l => l.w);
+    $('#lyrhint').textContent = !AV.lyrics ? 'Importez un fichier .lrc ou .srt : les paroles s\'affichent ligne par ligne, avec la suivante en plus petit.'
+      : P.lyrMode === 'karaoke' ? (timed ? 'Minutage mot à mot lu dans le fichier. ' : 'Pas de minutage par mot dans ce fichier : il est estimé d\'après la durée de chaque ligne (un .lrc « enrichi » avec <mm:ss.xx> devant chaque mot est exact). ') + 'Ajustez le décalage si les paroles arrivent trop tôt ou trop tard.'
+      : 'Ajustez le décalage si les paroles arrivent trop tôt ou trop tard.' + (timed ? ' Ce fichier est minuté mot à mot : essayez l\'affichage karaoké.' : '');
     const C = AV.CODECS[P.codec] || AV.CODECS.avc;
     $('#codechint').textContent = P.codec === 'vp9a'
       ? 'WebM VP9 avec couche alpha : fond transparent (damier dans l\'aperçu), audio Opus. À superposer dans un logiciel de montage (Kdenlive, Shotcut, OBS, DaVinci Resolve…).'
@@ -578,7 +658,9 @@
   // kind : 'theme' (apparence seulement), 'preset' (tout sauf le morceau), 'undo' (retour exact, assets compris).
   async function applyPreset(pre, kind, msg) {
     const before = currentPreset('', true), clean = sanitize(pre.params || {});
-    const keys = kind === 'theme' ? THEME_KEYS : PRESET_KEYS;
+    // Un thème garde l'image ou la vidéo de fond choisie par l'utilisateur.
+    const keepBg = kind === 'theme' && ((P.bgMode === 'image' && AV.bgImage) || (P.bgMode === 'video' && AV.bgVideo));
+    const keys = (kind === 'theme' ? THEME_KEYS : PRESET_KEYS).filter(k => !(keepBg && k === 'bgMode'));
     for (const k of keys) P[k] = k in clean ? clean[k] : Array.isArray(DEF[k]) ? DEF[k].slice() : DEF[k];
     if (codecOK && !codecOK[P.codec]) P.codec = 'avc';
     if (P.fmt === 'custom' && !clean.res) P.fmt = DEF.fmt;
@@ -835,6 +917,10 @@
       } else if (!tags.picture && coverAuto) clearCover();
     }
     cutsKey = ''; AV.seqCuts = null;
+    // Tempo et grille des temps, calculés après l'affichage (quelques centaines de ms pour un long morceau)
+    AV.tempo = null;
+    const forAu = au;
+    setTimeout(() => { if (au !== forAu) return; try { AV.tempo = AV.detectTempo(au.mono, au.sr); } catch { AV.tempo = null; } A.reset(); if (booted) syncUI(); }, 50);
     if (booted) syncUI();
     $('#result').classList.add('hide');
   }
@@ -903,7 +989,7 @@
   });
   ['dragenter', 'dragover'].forEach(t => addEventListener(t, e => { e.preventDefault(); document.body.classList.add('dragging'); }));
   ['dragleave', 'drop'].forEach(t => addEventListener(t, e => { e.preventDefault(); if (t === 'drop' || !e.relatedTarget) document.body.classList.remove('dragging'); }));
-  addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f && /\.json$/i.test(f.name)) importPresetFile(f); else if (f && /\.(lrc|srt|vtt)$/i.test(f.name)) loadLyrics(f); else if (f && (f.type === 'image/svg+xml' || /\.svg$/i.test(f.name))) loadSvg(f); else if (f && f.type.startsWith('image/')) { $('#bgfile').files = e.dataTransfer.files; $('#bgfile').dispatchEvent(new Event('change')); } else loadFile(f); });
+  addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f && /\.json$/i.test(f.name)) importPresetFile(f); else if (f && /\.(lrc|srt|vtt)$/i.test(f.name)) loadLyrics(f); else if (f && (f.type === 'image/svg+xml' || /\.svg$/i.test(f.name))) loadSvg(f); else if (f && isVideo(f)) loadBgVideo(f); else if (f && f.type.startsWith('image/')) { $('#bgfile').files = e.dataTransfer.files; $('#bgfile').dispatchEvent(new Event('change')); } else loadFile(f); });
 
   // Démo synthétisée : grosse caisse, charleston, basse, nappes et arpège (16 s)
   async function demo() {
@@ -969,6 +1055,7 @@
       if (playing && cutStop !== null && t >= cutStop) { pause(); off = t; }   // fin de l'écoute de l'extrait
       if (playing && t >= au.dur) { pause(); off = au.dur; t = au.dur; }
       A.step(au, t, playing ? dt : 1 / 60, playing);
+      syncBgVideo(t, P.bgMode === 'video');
       // En mode extrait, la barre de progression suit l'extrait, comme dans la vidéo exportée.
       const r = P.range === 'cut' ? cutRange() : null;
       const ropt = { transparent: P.codec === 'vp9a' };
@@ -1054,6 +1141,7 @@
       status(e && e.message === 'cancel' ? 'Export annulé.' : `Échec de l'export : ${(e && e.message) || e}`, !(e && e.message === 'cancel'));
     } finally {
       exporting = false; $('#prog').classList.add('hide'); syncCut();
+      if (!playing) bgVideoEl.pause();
     }
   });
   $('#cancel').addEventListener('click', () => { cancelled = true; });

@@ -502,10 +502,12 @@ window.AV = window.AV || {};
 
   // Image de fond « cover », avec mouvement lent façon Ken Burns (zoom et panoramique
   // calculés depuis t, donc identiques en prévisualisation et à l'export) et pulsation sur les basses.
-  function drawBg(c, img, W, H, t, A) {
+  // iw, ih : taille de l'image (une vidéo ou une VideoFrame n'ont pas de width/height).
+  function drawBg(c, img, W, H, t, A, iw = img.width, ih = img.height) {
     const P = AV.P, m = +P.bgMotion || 0;
+    if (!iw || !ih) return;
     const z = 1 + m * (0.08 + 0.04 * Math.sin(t * 0.07)) + m * 0.05 * A.bass * P.react + m * 0.03 * A.beat;
-    const s = Math.max(W / img.width, H / img.height) * z, w = img.width * s, h = img.height * s;
+    const s = Math.max(W / iw, H / ih) * z, w = iw * s, h = ih * s;
     const px = (w - W) / 2 * Math.sin(t * 0.045) * 0.9, py = (h - H) / 2 * Math.cos(t * 0.06) * 0.9;
     c.drawImage(img, (W - w) / 2 + px * (m > 0 ? 1 : 0), (H - h) / 2 + py * (m > 0 ? 1 : 0), w, h);
   }
@@ -560,6 +562,63 @@ window.AV = window.AV || {};
     return [a];
   }
 
+  // Mots minutés d'une ligne : ceux du fichier, sinon une estimation d'après la longueur des mots
+  // (le chant occupe au plus 85 % de la ligne, à environ 0,11 s par lettre).
+  function lineWords(L) {
+    if (L.w && L.w.length) {
+      const end = Number.isFinite(L.we) ? L.we : Math.min(L.b, L.w[L.w.length - 1].t + Math.max(0.35, L.w[L.w.length - 1].s.trim().length * 0.11));
+      return { w: L.w, end };
+    }
+    if (L._est) return L._est;
+    const parts = L.text.match(/\S+\s*/g) || [L.text], chars = parts.reduce((n, p) => n + p.trim().length + 1, 0);
+    const span = Math.min(0.85 * (L.b - L.a), chars * 0.11 + 0.6);
+    let t = L.a;
+    const w = parts.map(p => { const o = { t, s: p }; t += span * (p.trim().length + 1) / chars; return o; });
+    return (L._est = { w, end: L.a + span });
+  }
+  // Karaoké : la ligne s'affiche en retrait, la partie chantée se remplit mot à mot (balayage continu
+  // dans chaque mot) avec la couleur 1. Renvoie l'espace occupé sous le centre de la ligne.
+  function karaoke(ctx, W, u, L, tt, y0, size, lh, m, ink, light, fa) {
+    const P = AV.P, { w, end } = lineWords(L), maxW = W - 2 * m;
+    // Rangées : les mots passent à la ligne suivante quand la largeur est dépassée.
+    const rows = [[]];
+    let cur = 0;
+    for (const x of w) {
+      const wd = ctx.measureText(x.s).width, row = rows[rows.length - 1];
+      if (row.length && cur + ctx.measureText(x.s.trimEnd()).width > maxW && rows.length < 3) { rows.push([]); cur = 0; }
+      rows[rows.length - 1].push(x); cur += wd;
+    }
+    const top = y0 - (rows.length - 1) * lh / 2, hi = P.c1;
+    ctx.save();
+    ctx.textAlign = 'left';
+    rows.forEach((row, j) => {
+      const str = row.map(x => x.s).join('').trimEnd(), rw = ctx.measureText(str).width, k = Math.min(1, maxW / Math.max(1, rw));
+      const x0 = W / 2 - rw * k / 2, y = top + j * lh;
+      // Position du balayage dans la rangée
+      let wipe = 0, pre = '';
+      for (let q = 0; q < row.length; q++) {
+        const x = row[q], gi = w.indexOf(x), t1 = gi + 1 < w.length ? w[gi + 1].t : end;
+        const a = ctx.measureText(pre).width, b = ctx.measureText((pre + x.s).trimEnd()).width;
+        pre += x.s;
+        if (tt >= t1) { wipe = b; continue; }
+        if (tt > x.t) { const f = Math.min(1, (tt - x.t) / Math.max(0.05, t1 - x.t)); wipe = a + (b - a) * f; }
+        break;
+      }
+      ctx.save();
+      ctx.translate(x0, y); ctx.scale(k, 1);
+      ctx.globalAlpha = fa * 0.42; ctx.fillStyle = ink; ctx.fillText(str, 0, 0);
+      if (wipe > 0) {
+        ctx.beginPath(); ctx.rect(-4 * u, -size, wipe + 4 * u, size * 2); ctx.clip();
+        ctx.globalAlpha = fa; ctx.fillStyle = hi;
+        if (!light) { ctx.shadowColor = hi; ctx.shadowBlur = 18 * u; }
+        ctx.fillText(str, 0, 0);
+      }
+      ctx.restore();
+    });
+    ctx.restore();
+    return (rows.length - 1) * lh / 2 + size * 1.2;
+  }
+
   function drawLyrics(ctx, W, H, u, t, ink, light, story) {
     const L = AV.lyrics, P = AV.P;
     if (!L || !L.length || P.lyrPos === 'none') return;
@@ -576,11 +635,15 @@ window.AV = window.AV || {};
     if (cur && cur.text) {
       const fa = Math.min(1, (tt - cur.a) / 0.18, (cur.b - tt) / 0.18);
       ctx.font = `700 ${size}px ${FONT()}`;
-      const lines = wrap(ctx, cur.text, W - 2 * m);
-      const lh = size * 1.18, top = y0 - (lines.length - 1) * lh / 2;
-      ctx.globalAlpha = Math.max(0, fa); ctx.fillStyle = ink;
-      lines.forEach((ln, j) => ctx.fillText(ln, W / 2, top + j * lh, W - 2 * m));
-      below = (lines.length - 1) * lh / 2 + size * 1.2;
+      const lh = size * 1.18;
+      if (P.lyrMode === 'karaoke') below = karaoke(ctx, W, u, cur, tt, y0, size, lh, m, ink, light, Math.max(0, fa));
+      else {
+        const lines = wrap(ctx, cur.text, W - 2 * m);
+        const top = y0 - (lines.length - 1) * lh / 2;
+        ctx.globalAlpha = Math.max(0, fa); ctx.fillStyle = ink;
+        lines.forEach((ln, j) => ctx.fillText(ln, W / 2, top + j * lh, W - 2 * m));
+        below = (lines.length - 1) * lh / 2 + size * 1.2;
+      }
     }
     const nx = L[i + 1];
     if (nx && nx.text && nx.a - tt < 6) {
@@ -749,9 +812,13 @@ window.AV = window.AV || {};
     if (clear) ctx.clearRect(0, 0, W, H);
     else {
       ctx.fillStyle = P.bg; ctx.fillRect(0, 0, W, H);
+      const bgv = opt.bgVideo || AV.bgVideo, dim = P.bgDim === undefined ? 0.55 : +P.bgDim;
       if (P.bgMode === 'image' && AV.bgImage) {
         drawBg(ctx, AV.bgImage, W, H, t, A);
-        ctx.fillStyle = rgba(P.bg, 0.55); ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = rgba(P.bg, dim); ctx.fillRect(0, 0, W, H);
+      } else if (P.bgMode === 'video' && bgv && bgv.frame) {
+        drawBg(ctx, bgv.frame, W, H, t, A, bgv.w, bgv.h);
+        ctx.fillStyle = rgba(P.bg, dim); ctx.fillRect(0, 0, W, H);
       } else if (P.bgMode === 'grad') {
         const g = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.max(W, H) * 0.7);
         g.addColorStop(0, rgba(P.c1, 0.08 + 0.22 * A.bass * P.react)); g.addColorStop(1, rgba(P.c1, 0));

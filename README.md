@@ -97,13 +97,15 @@ Le visualiseur peut changer de style au fil du morceau, avec un **fondu enchaîn
 
 - 6 palettes prêtes, ou 3 couleurs et un fond libres.
 - **Image de référence** : ses couleurs dominantes (k-means) deviennent la palette ; « Autre combinaison » en propose une autre.
-- **Arrière-plan** : uni, halo réactif aux basses, ou image, avec mouvement lent façon Ken Burns et pulsation sur les basses.
+- **Arrière-plan** : uni, halo réactif aux basses, image ou **vidéo en boucle**, avec mouvement lent façon Ken Burns, pulsation sur les basses et assombrissement réglable.
+- **Vidéo de fond** : elle tourne en boucle, sans son, calée sur la position de lecture. À l'export, un MP4 (H.264, HEVC, VP9 ou AV1) est décodé image par image avec WebCodecs : l'image est exacte, dans le Worker comme dans la page. Les autres formats lus par le navigateur (WebM, MOV…) passent par un repli plus lent, dans la page. La vidéo est mémorisée localement (IndexedDB).
 - **Image centrale** (pochette, logo) au centre des styles Anneau, Cercles, Fractales, Psyché, Blob et Particules, en disque ou carré arrondi ; elle pulse avec les basses. « Ses couleurs » en tire la palette.
 - **Logo ou filigrane** (PNG, SVG…) dans un coin, taille et opacité réglables. Le titre et la progression se décalent pour ne pas le chevaucher.
 
 ### Temps forts et effets
 
 - **Détection des temps forts** sur les basses, indépendante de la cadence (même résultat à 24, 30 ou 60 img/s). Un témoin s'allume à côté du titre « Effets ».
+- **Tempo** : le BPM est détecté sur tout le morceau (enveloppe d'attaques, autocorrélation, puis suivi des temps par programmation dynamique, qui suit les petites variations de tempo). En mode « Tempo », les effets et les pulsations des styles tombent sur la grille : 2 fois par temps, chaque temps, un temps sur 2 ou chaque mesure (premier temps repéré sur les graves).
 - **Effets** : secousse de caméra, zoom pulsé, éclair, aberration chromatique (sur les temps forts), grain, vignette, lignes de balayage.
 
 ### Texte et paroles
@@ -112,6 +114,7 @@ Le visualiseur peut changer de style au fil du morceau, avec un **fondu enchaîn
 - Titre et sous-titre : 6 polices (Sora, Montserrat, Bebas Neue, Playfair Display, Space Mono, Permanent Marker), 7 positions, couleur automatique ou de la palette, réaction au son.
 - **Progression** incrustée : ligne ou **onde du morceau** (la partie jouée prend la couleur 1), et minuteur (écoulé, écoulé / durée, restant), en bas ou en haut, taille réglable. Pour un extrait, elle peut suivre l'extrait ou le morceau entier.
 - **Paroles synchronisées** depuis un fichier `.lrc`, `.srt` ou `.vtt` : ligne courante et ligne suivante, en bas, au centre ou en haut, taille et décalage réglables.
+- **Karaoké mot à mot** : la partie chantée se remplit de la couleur 1, avec un balayage continu dans chaque mot. Le minutage vient du fichier (LRC « enrichi » avec `<mm:ss.xx>` devant chaque mot, ou WebVTT avec repères en ligne) ; sinon il est estimé d'après la durée de chaque ligne.
 
 ### Format d'image
 
@@ -180,6 +183,8 @@ style.css           mise en page de l'interface
 fonts/fonts.css     polices embarquées (woff2 en data: URL), licences dans fonts/licences/
 js/media.js         palette extraite d'une image, lecture des SVG, lecture des paroles (.lrc, .srt, .vtt)
 js/tags.js          lecture des tags des fichiers audio (titre, artiste, pochette)
+js/tempo.js         détection du tempo et grille des temps
+js/bgvideo.js       vidéo de fond : démultiplexage MP4 et décodage image par image (WebCodecs)
 js/analyse.js       FFT et analyse (bandes, temps forts, historiques, poids de la forme SVG)
 js/styles.js        6 premiers styles, forme SVG partagée, image centrale, fond, lueur, effets, logo, texte, progression, paroles, fondus
 js/styles-plus.js   styles Spectro, Lissajous, Blob, Particules et Anneau
@@ -208,6 +213,8 @@ lib/mp4-muxer.js    bibliothèque de multiplexage MP4 (MIT)
 - Sans « Écrire directement dans un fichier », la vidéo est assemblée en mémoire : un morceau de 5 min en 4K qualité maximale dépasse 1 Go de RAM. Cochez l'option pour les longs morceaux en 4K.
 - L'export WebM transparent lit chaque image en mémoire (couleur non prémultipliée) : il est plus lent que le MP4, surtout en 4K.
 - Les polices ne couvrent que les alphabets latins (latin et latin étendu) ; les autres caractères s'affichent avec la police système.
+- La détection du tempo suppose un tempo à peu près régulier ; elle peut trouver le double ou la moitié du vrai tempo (changez alors la cadence). Le karaoké estimé (sans minutage par mot dans le fichier) reste approximatif.
+- Vidéo de fond dans un autre format que MP4 : l'export se fait dans la page, plus lentement, et peut être décalé d'une image par endroits.
 
 ---
 

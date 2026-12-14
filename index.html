@@ -130,13 +130,19 @@
             <option value="flat">Uni</option>
             <option value="grad">Halo réactif</option>
             <option value="image">Image</option>
+            <option value="video">Vidéo en boucle</option>
           </select>
         </label>
-        <label>Image de fond
-          <input type="file" id="bgfile" accept="image/*" style="font-size:13px;margin-top:8px">
+        <label>Image ou vidéo de fond
+          <input type="file" id="bgfile" accept="image/*,video/*,.mp4,.m4v,.mov,.webm" style="font-size:13px;margin-top:8px">
         </label>
       </div>
+      <div class="shapebox hide" id="bgvbox">
+        <span id="bgvname"></span>
+        <button class="btn" id="bgvclear" type="button">Retirer la vidéo</button>
+      </div>
       <div id="bgsliders"></div>
+      <p class="hint hide" id="bghint"></p>
       <label class="sub" style="margin-top:14px">Image de référence (le visualiseur reprend ses couleurs)
         <input type="file" id="reffile" accept="image/*" style="display:block;font-size:13px;margin-top:8px">
       </label>
@@ -203,8 +209,24 @@
 
     <section>
       <h2>Effets <span class="beat" id="beatdot" title="S'allume sur chaque temps fort détecté"></span></h2>
+      <div class="grid2">
+        <label>Rythme des effets
+          <select data-k="beatSrc">
+            <option value="onset">Attaques</option>
+            <option value="tempo">Tempo</option>
+          </select>
+        </label>
+        <label>Cadence
+          <select data-k="beatDiv">
+            <option value="0.5">2 fois par temps</option>
+            <option value="1">Chaque temps</option>
+            <option value="2">Un temps sur 2</option>
+            <option value="4">Chaque mesure</option>
+          </select>
+        </label>
+      </div>
       <div id="fxsliders"></div>
-      <p class="hint">Secousse, zoom, éclair et aberration réagissent aux temps forts détectés sur les basses.</p>
+      <p class="hint" id="tempohint">Secousse, zoom, éclair et aberration réagissent aux temps forts détectés sur les basses.</p>
     </section>
 
     <section>
@@ -297,7 +319,7 @@
       <p class="hint" id="logohint">Un PNG transparent ou un SVG donne le meilleur résultat. Le titre et la progression se décalent pour ne pas le chevaucher.</p>
     </section>
 
-    <section data-keys="lyrPos lyrSize lyrOffset">
+    <section data-keys="lyrPos lyrSize lyrOffset lyrMode">
       <h2>Paroles synchronisées</h2>
       <div class="grid2">
         <label>Fichier .lrc ou .srt
@@ -309,6 +331,12 @@
             <option value="center">Centre</option>
             <option value="top">Haut</option>
             <option value="none">Masquées</option>
+          </select>
+        </label>
+        <label>Affichage
+          <select data-k="lyrMode">
+            <option value="line">Ligne par ligne</option>
+            <option value="karaoke">Karaoké, mot à mot</option>
           </select>
         </label>
       </div>
@@ -404,6 +432,8 @@
 <script src="js/styles.js"></script>
 <script src="js/styles-plus.js"></script>
 <script src="js/sequence.js"></script>
+<script src="js/tempo.js"></script>
+<script src="js/bgvideo.js"></script>
 <script src="js/webm.js"></script>
 <script src="js/export.js"></script>
 <script src="js/app.js"></script>

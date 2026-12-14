@@ -121,3 +121,4 @@ h2 .reset:hover,h2 .reset:focus-visible{opacity:1;color:var(--acc)}
 #presetlinkout{margin-top:8px;font-size:12px}
 .hint .undo{margin-left:6px;padding:0;border:0;background:none;color:var(--acc);font:inherit;font-weight:600;text-decoration:underline;cursor:pointer}
 .shapebox img.logo{object-fit:contain;background:repeating-conic-gradient(#8f8f8f 0 25%,#b5b5b5 0 50%) 0 0/12px 12px}
+.screen .bgv{position:absolute;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none}
